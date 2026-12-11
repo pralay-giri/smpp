@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jasmin SMPP Testing Console</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #020617;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --err: #ef4444;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      max-width: 100%;
+      overflow-x: hidden;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--panel-alt);
+      border-bottom: 1px solid var(--border);
+      padding: 0.9rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      color: var(--accent);
+    }
+    .header-actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .tabs-bar {
+      background: var(--panel-alt);
+      border-bottom: 1px solid var(--border);
+      padding: 0 1.25rem;
+      display: flex;
+      gap: 0.25rem;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 0.75rem 1rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+    }
+    .tab-btn:hover {
+      color: var(--text);
+      background: rgba(56, 189, 248, 0.06);
+    }
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .tab-count {
+      display: inline-block;
+      margin-left: 0.35rem;
+      padding: 0.05rem 0.4rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      background: #334155;
+      color: var(--text);
+    }
+    main {
+      width: 100%;
+      max-width: 1200px;
+      margin: 1.25rem auto;
+      padding: 0 1rem 2rem;
+    }
+    .tab-panel {
+      display: none;
+      gap: 1.25rem;
+      flex-direction: column;
+    }
+    .tab-panel.active {
+      display: flex;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.15rem;
+      width: 100%;
+      min-width: 0;
+    }
+    .card h2 {
+      margin: 0 0 0.9rem;
+      font-size: 1rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+    .card h3 {
+      margin: 1.25rem 0 0.5rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.75rem;
+    }
+    .grid > div {
+      min-width: 0;
+    }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 0.25rem;
+    }
+    input, select, textarea {
+      width: 100%;
+      max-width: 100%;
+      padding: 0.5rem 0.65rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    button {
+      background: var(--accent);
+      color: #020617;
+      border: none;
+      border-radius: 6px;
+      padding: 0.5rem 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    button.danger { background: var(--err); color: #fff; }
+    button.ok { background: var(--ok); color: #020617; }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      min-width: 680px;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.55rem 0.5rem;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.45rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge-ok { background: rgba(34,197,94,0.2); color: var(--ok); }
+    .badge-err { background: rgba(239,68,68,0.2); color: var(--err); }
+    .badge-warn { background: rgba(245,158,11,0.2); color: var(--warn); }
+    pre {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.75rem;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      max-height: 360px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .row-actions {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    @media (max-width: 640px) {
+      header { padding: 0.75rem 1rem; }
+      header h1 { font-size: 0.98rem; }
+      .tabs-bar { padding: 0 0.5rem; }
+      .tab-btn { padding: 0.65rem 0.75rem; font-size: 0.82rem; }
+      main { padding: 0 0.65rem 1.5rem; margin-top: 0.9rem; }
+      .card { padding: 0.9rem; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Jasmin SMS Gateway &mdash; Local SMPP Testing Console</h1>
+    <div class="header-actions">
+      <button class="secondary" onclick="refreshAll()">Refresh All</button>
+    </div>
+  </header>
+
+  <nav class="tabs-bar" role="tablist" aria-label="SMPP Testing Sections">
+    <button class="tab-btn active" data-tab="connectors" onclick="switchTab('connectors')">
+      Connectors <span class="tab-count" id="connectorsCount">0</span>
+    </button>
+    <button class="tab-btn" data-tab="test" onclick="switchTab('test')">
+      Connection &amp; Bind Test
+    </button>
+    <button class="tab-btn" data-tab="sms" onclick="switchTab('sms')">
+      Send SMS &amp; DLR <span class="tab-count" id="smsCount">0</span>
+    </button>
+    <button class="tab-btn" data-tab="logs" onclick="switchTab('logs')">
+      Connection Logs
+    </button>
+  </nav>
+
+  <main>
+    <!-- Tab 1: Connectors -->
+    <section id="tab-connectors" class="tab-panel active">
+      <div class="card">
+        <h2>Configure Third-Party SMPP Connector (smppccm)</h2>
+        <form id="connectorForm" onsubmit="addConnector(event)">
+          <div class="grid">
+            <div><label>Connection ID *</label><input name="cid" placeholder="airtel_prod" required /></div>
+            <div><label>Provider Name *</label><input name="provider_name" placeholder="Airtel" required /></div>
+            <div><label>SMSC Host / IP *</label><input name="host" placeholder="smpp.provider.com" required /></div>
+            <div><label>SMSC Port *</label><input name="port" type="number" value="2775" required /></div>
+            <div><label>System ID / Username *</label><input name="username" required /></div>
+            <div><label>Password *</label><input name="password" type="password" required /></div>
+            <div><label>System Type</label><input name="systype" placeholder="optional" /></div>
+            <div>
+              <label>Bind Mode</label>
+              <select name="bind_mode">
+                <option value="TRX">TRX (Transceiver)</option>
+                <option value="TX">TX (Transmitter)</option>
+                <option value="RX">RX (Receiver)</option>
+              </select>
+            </div>
+            <div><label>Submit Throughput</label><input name="submit_throughput" type="number" value="10" /></div>
+            <div><label>Timeout (sec)</label><input name="bind_timeout" type="number" value="30" /></div>
+          </div>
+          <div style="margin-top: 0.9rem;">
+            <button type="submit">Save Connector</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Configured SMPP Connectors</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>CID</th><th>Provider</th><th>SMSC</th><th>User</th>
+                <th>Mode</th><th>Service</th><th>Session</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="connectorsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: TCP & SMPP Bind Test -->
+    <section id="tab-test" class="tab-panel">
+      <div class="card">
+        <h2>TCP Connectivity &amp; SMPP Bind Test</h2>
+        <div class="grid">
+          <div><label>Host / IP</label><input id="testHost" placeholder="smpp.provider.com" /></div>
+          <div><label>Port</label><input id="testPort" type="number" value="2775" /></div>
+          <div><label>Username (for Direct Bind)</label><input id="testUser" /></div>
+          <div><label>Password (for Direct Bind)</label><input id="testPass" type="password" /></div>
+          <div>
+            <label>Bind Mode</label>
+            <select id="testBind">
+              <option value="TRX">TRX</option>
+              <option value="TX">TX</option>
+              <option value="RX">RX</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-actions" style="margin-top: 0.9rem;">
+          <button onclick="runTcpTest()">Test TCP Connectivity</button>
+          <button class="ok" onclick="runDirectBindTest()">Test SMPP Bind (Direct)</button>
+        </div>
+        <pre id="testOutput">Run a TCP or SMPP Bind test to inspect results...</pre>
+      </div>
+    </section>
+
+    <!-- Tab 3: Send SMS & DLR Monitor -->
+    <section id="tab-sms" class="tab-panel">
+      <div class="card">
+        <h2>Send Test SMS &amp; Monitor Delivery Receipts (DLR)</h2>
+        <form onsubmit="sendSms(event)">
+          <div class="grid">
+            <div>
+              <label>SMPP Connection *</label>
+              <select id="smsCid" required></select>
+            </div>
+            <div><label>Sender ID *</label><input id="smsSender" placeholder="MYBRAND" required /></div>
+            <div><label>Recipient Mobile *</label><input id="smsTo" placeholder="919876543210" required /></div>
+          </div>
+          <div style="margin-top: 0.75rem;">
+            <label>Message Content *</label>
+            <textarea id="smsContent" rows="2" placeholder="Test SMS from Jasmin" required></textarea>
+          </div>
+          <div style="margin-top: 0.75rem;">
+            <button type="submit">Send Test SMS</button>
+          </div>
+        </form>
+        <pre id="smsOutput" style="margin-top: 0.75rem;">No SMS sent in this session yet.</pre>
+
+        <h3>SMS &amp; DLR History</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Message ID</th><th>CID</th><th>Sender</th><th>Recipient</th>
+                <th>Submit</th><th>DLR Status</th><th>Err</th><th>Submitted</th><th>Delivered</th>
+              </tr>
+            </thead>
+            <tbody id="smsHistoryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Connection Logs -->
+    <section id="tab-logs" class="tab-panel">
+      <div class="card">
+        <h2>Connection &amp; Error Logs (Credentials Redacted)</h2>
+        <div class="row-actions">
+          <select id="logCid" style="max-width: 220px;" onchange="loadLogs()">
+            <option value="">All Logs</option>
+          </select>
+          <select id="logCat" style="max-width: 220px;" onchange="renderLogs()">
+            <option value="all">All Lines</option>
+            <option value="tcp_errors">TCP Errors</option>
+            <option value="auth_bind_failures">Auth / Bind Failures</option>
+            <option value="disconnects">Disconnects</option>
+            <option value="submit_errors">Submit Errors</option>
+            <option value="dlr_events">DLR Events</option>
+          </select>
+          <button class="secondary" onclick="loadLogs()">Reload Logs</button>
+        </div>
+        <pre id="logsOutput" style="margin-top: 0.75rem;"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let lastLogs = { lines: [], categorized: {} };
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('active', panel.id === 'tab-' + tabName);
+      });
+      history.replaceState(null, '', '#' + tabName);
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opts,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    async function addConnector(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const body = Object.fromEntries(fd.entries());
+      try {
+        await api('/api/connectors', { method: 'POST', body: JSON.stringify(body) });
+        e.target.reset();
+        await refreshAll();
+      } catch (err) { alert(err.message); }
+    }
+
+    async function connectorAction(cid, action) {
+      try {
+        if (action === 'delete') {
+          await api(`/api/connectors/${cid}`, { method: 'DELETE' });
+        } else if (action === 'bind') {
+          const res = await api('/api/test/bind', { method: 'POST', body: JSON.stringify({ cid }) });
+          document.getElementById('testOutput').textContent = JSON.stringify(res, null, 2);
+          switchTab('test');
+        } else {
+          await api(`/api/connectors/${cid}/${action}`, { method: 'POST', body: '{}' });
+        }
+        await refreshAll();
+      } catch (err) { alert(err.message); }
+    }
+
+    async function loadConnectors() {
+      const data = await api('/api/connectors');
+      document.getElementById('connectorsCount').textContent = data.connectors.length;
+      const tbody = document.getElementById('connectorsBody');
+      const smsCid = document.getElementById('smsCid');
+      const logCid = document.getElementById('logCid');
+      const prevSms = smsCid.value;
+      const prevLog = logCid.value;
+
+      tbody.innerHTML = '';
+      smsCid.innerHTML = '';
+      logCid.innerHTML = '<option value="">All Logs</option>';
+
+      if (!data.connectors.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="color: var(--muted);">No connectors configured yet.</td></tr>';
+      }
+
+      for (const c of data.connectors) {
+        const bound = (c.session || '').startsWith('BOUND_');
+        const badge = bound ? 'badge-ok' : (c.service === 'started' ? 'badge-warn' : 'badge-err');
+        tbody.innerHTML += `
+          <tr>
+            <td><strong>${c.cid}</strong></td>
+            <td>${c.provider_name}</td>
+            <td>${c.host}:${c.port}</td>
+            <td>${c.username}</td>
+            <td>${c.bind_mode}</td>
+            <td>${c.service}</td>
+            <td><span class="badge ${badge}">${c.session}</span></td>
+            <td>
+              <div class="row-actions">
+                <button class="ok" onclick="connectorAction('${c.cid}', 'bind')">Test Bind</button>
+                <button class="secondary" onclick="connectorAction('${c.cid}', 'start')">Start</button>
+                <button class="secondary" onclick="connectorAction('${c.cid}', 'stop')">Stop</button>
+                <button class="danger" onclick="connectorAction('${c.cid}', 'delete')">Remove</button>
+              </div>
+            </td>
+          </tr>`;
+        smsCid.innerHTML += `<option value="${c.cid}">${c.cid} (${c.provider_name} - ${c.session})</option>`;
+        logCid.innerHTML += `<option value="${c.cid}">${c.cid}</option>`;
+      }
+      if (prevSms) smsCid.value = prevSms;
+      if (prevLog) logCid.value = prevLog;
+    }
+
+    async function runTcpTest() {
+      const out = document.getElementById('testOutput');
+      try {
+        const res = await api('/api/test/tcp', {
+          method: 'POST',
+          body: JSON.stringify({
+            host: document.getElementById('testHost').value,
+            port: Number(document.getElementById('testPort').value),
+          }),
+        });
+        out.textContent = JSON.stringify(res, null, 2);
+      } catch (err) { out.textContent = 'ERROR: ' + err.message; }
+    }
+
+    async function runDirectBindTest() {
+      const out = document.getElementById('testOutput');
+      try {
+        const res = await api('/api/test/bind', {
+          method: 'POST',
+          body: JSON.stringify({
+            host: document.getElementById('testHost').value,
+            port: Number(document.getElementById('testPort').value),
+            username: document.getElementById('testUser').value,
+            password: document.getElementById('testPass').value,
+            bind_mode: document.getElementById('testBind').value,
+          }),
+        });
+        out.textContent = JSON.stringify(res, null, 2);
+      } catch (err) { out.textContent = 'ERROR: ' + err.message; }
+    }
+
+    async function sendSms(e) {
+      e.preventDefault();
+      const out = document.getElementById('smsOutput');
+      try {
+        const res = await api('/api/sms/send', {
+          method: 'POST',
+          body: JSON.stringify({
+            cid: document.getElementById('smsCid').value,
+            sender_id: document.getElementById('smsSender').value,
+            recipient: document.getElementById('smsTo').value,
+            content: document.getElementById('smsContent').value,
+          }),
+        });
+        out.textContent = JSON.stringify(res, null, 2);
+        await loadSmsHistory();
+      } catch (err) { out.textContent = 'ERROR: ' + err.message; }
+    }
+
+    async function loadSmsHistory() {
+      const data = await api('/api/sms/history');
+      document.getElementById('smsCount').textContent = data.messages.length;
+      const tbody = document.getElementById('smsHistoryBody');
+      tbody.innerHTML = '';
+      if (!data.messages.length) {
+        tbody.innerHTML = '<tr><td colspan="9" style="color: var(--muted);">No test SMS sent yet.</td></tr>';
+      }
+      for (const m of data.messages) {
+        tbody.innerHTML += `
+          <tr>
+            <td>${m.message_id || '-'}</td>
+            <td>${m.cid}</td>
+            <td>${m.sender_id}</td>
+            <td>${m.recipient}</td>
+            <td><span class="badge ${m.submit_status === 'SUBMITTED' ? 'badge-ok' : 'badge-err'}">${m.submit_status}</span></td>
+            <td>${m.delivery_status || 'PENDING'}</td>
+            <td>${m.error_code || '-'}</td>
+            <td>${m.submitted_at || '-'}</td>
+            <td>${m.delivered_at || '-'}</td>
+          </tr>`;
+      }
+    }
+
+    async function loadLogs() {
+      const cid = document.getElementById('logCid').value;
+      lastLogs = await api(`/api/logs?cid=${encodeURIComponent(cid)}&lines=120`);
+      renderLogs();
+    }
+
+    function renderLogs() {
+      const cat = document.getElementById('logCat').value;
+      const lines = cat === 'all' ? lastLogs.lines : (lastLogs.categorized[cat] || []);
+      document.getElementById('logsOutput').textContent = lines.length ? lines.join('\n') : 'No matching log entries.';
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadConnectors(), loadSmsHistory(), loadLogs()]);
+    }
+
+    const initialTab = location.hash.replace('#', '');
+    if (['connectors', 'test', 'sms', 'logs'].includes(initialTab)) {
+      switchTab(initialTab);
+    }
+    refreshAll();
+  </script>
+</body>
+</html>
