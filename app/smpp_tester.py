@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from app.config import settings
-from app.connectors import list_connectors, start_connector, validate_cid, validate_host, validate_port
+from app.connectors import list_connectors, start_connector, stop_connector, validate_cid, validate_host, validate_port
 
 # SMPP v3.4 command IDs
 CMD_BIND_RECEIVER = 0x00000001
@@ -227,6 +227,9 @@ def test_jasmin_connector_bind(cid: str, wait_seconds: float = 3.0) -> dict[str,
         raise ValueError(f"Connector [{cid}] not found")
 
     tcp_res = test_tcp(meta["host"], int(meta["port"]), timeout=4.0) if meta.get("host") and meta.get("port") else None
+    if meta.get("service") == "started" and not str(meta.get("session", "")).startswith("BOUND_"):
+        stop_connector(cid)
+        time.sleep(0.5)
     start_resp = start_connector(cid)
     time.sleep(wait_seconds)
 
