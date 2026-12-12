@@ -3,7 +3,6 @@
 
 import argparse
 import json
-import os
 import sys
 
 from app import connectors, smpp_tester, sms_service
@@ -39,8 +38,6 @@ def main() -> int:
 
     p_rm = sub.add_parser("remove-connector", help="Remove an SMPP connector")
     p_rm.add_argument("--cid", required=True)
-
-    sub.add_parser("add-from-env", help="Add SMPP connector using SMPP_* variables from .env")
 
     # Phase 3: Connection & Bind testing
     p_tcp = sub.add_parser("test-tcp", help="Test TCP connectivity to an SMSC")
@@ -99,20 +96,6 @@ def main() -> int:
             print(connectors.stop_connector(args.cid))
         elif args.command == "remove-connector":
             print(connectors.remove_connector(args.cid))
-        elif args.command == "add-from-env":
-            res = connectors.add_connector(
-                cid=os.environ["SMPP_CID"],
-                provider_name=os.getenv("SMPP_PROVIDER_NAME", os.environ["SMPP_CID"]),
-                host=os.environ["SMPP_HOST"],
-                port=int(os.environ["SMPP_PORT"]),
-                username=os.environ["SMPP_USERNAME"],
-                password=os.environ["SMPP_PASSWORD"],
-                bind_mode=os.getenv("SMPP_BIND_MODE", "TRX"),
-                systype=os.getenv("SMPP_SYSTYPE", ""),
-                submit_throughput=int(os.getenv("SMPP_THROUGHPUT", "10")),
-                bind_timeout=int(os.getenv("SMPP_TIMEOUT", "30")),
-            )
-            print(json.dumps(res, indent=2))
         elif args.command == "test-tcp":
             print(json.dumps(smpp_tester.test_tcp(args.host, args.port, args.timeout), indent=2))
         elif args.command == "test-bind":
