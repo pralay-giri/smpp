@@ -40,7 +40,8 @@ class Settings:
 
     WEB_UI_HOST: str = os.getenv("WEB_UI_HOST", "127.0.0.1")
     WEB_UI_PORT: int = int(os.getenv("WEB_UI_PORT", "8080"))
-    DLR_CALLBACK_PORT: int = int(os.getenv("DLR_CALLBACK_PORT", "8080"))
+    DLR_CALLBACK_HOST: str = os.getenv("DLR_CALLBACK_HOST", "host.docker.internal")
+    DLR_CALLBACK_PORT: int = int(os.getenv("DLR_CALLBACK_PORT", "8081"))
 
     DATA_DIR: Path = BASE_DIR / "data"
     DB_PATH: Path = DATA_DIR / "smpp_test.db"

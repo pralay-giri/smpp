@@ -235,6 +235,9 @@
     <button class="tab-btn" data-tab="logs" onclick="switchTab('logs')">
       Connection Logs
     </button>
+    <button class="tab-btn" data-tab="docs" onclick="switchTab('docs')">
+      Docs &amp; Guide
+    </button>
   </nav>
 
   <main>
@@ -367,6 +370,76 @@
           <button class="secondary" onclick="loadLogs()">Reload Logs</button>
         </div>
         <pre id="logsOutput" style="margin-top: 0.75rem;"></pre>
+      </div>
+    </section>
+
+    <!-- Tab 5: Documentation & Guide -->
+    <section id="tab-docs" class="tab-panel">
+      <div class="card">
+        <h2>Architecture &amp; How It Works</h2>
+        <pre>Browser (http://127.0.0.1:8080)
+   |
+   v
+smpp_ui (Python Web UI + DLR Webhook on :8081)
+   |  JCLI (jasmin:8990) &amp; HTTP API (jasmin:1401)
+   v
+Jasmin SMS Gateway (Redis + RabbitMQ)
+   |  SMPP v3.4 Client Bind (TRX / TX / RX)
+   v
+Third-Party SMSC (Provider IP:Port)</pre>
+        <p style="color: var(--muted); font-size: 0.88rem; margin-bottom: 0;">
+          Jasmin operates strictly as an <strong>SMPP Client</strong> connecting outbound to your SMS provider.
+          Provider credentials are stored in Jasmin's persistent volume (<code>jasmin_config</code>) and non-sensitive metadata/DLR history in <code>data/smpp_test.db</code>. Passwords are never logged or exposed in the UI.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>Step-by-Step Testing Workflow</h2>
+        <ol style="padding-left: 1.25rem; margin: 0; font-size: 0.9rem; display: grid; gap: 0.5rem;">
+          <li><strong>Add Connector (Connectors tab):</strong> Enter Connection ID, Provider Name, SMSC Host/IP, Port, System ID/Username, Password, and Bind Mode (<code>TRX</code>, <code>TX</code>, or <code>RX</code>), then click <strong>Save Connector</strong>.</li>
+          <li><strong>Test TCP &amp; Bind (Connection &amp; Bind Test tab):</strong> Click <strong>Test Bind</strong> on a saved connector, or test ad-hoc credentials directly using <strong>Test TCP Connectivity</strong> and <strong>Test SMPP Bind (Direct)</strong>. Wait for <code>BOUND_TRX</code> (or <code>BOUND_TX</code>/<code>BOUND_RX</code>).</li>
+          <li><strong>Send Test SMS &amp; Check DLR (Send SMS &amp; DLR tab):</strong> Select the bound connector, enter your approved Sender ID, Recipient Mobile, and message, then click <strong>Send Test SMS</strong>. Click <strong>Refresh All</strong> to see the carrier DLR status.</li>
+          <li><strong>Inspect Logs (Connection Logs tab):</strong> Filter redacted Jasmin logs by connector and error category (TCP errors, Auth/Bind failures, Disconnects, Submit errors, DLR events).</li>
+        </ol>
+      </div>
+
+      <div class="card">
+        <h2>Common Status &amp; Error Reference</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Code / Status</th><th>Layer</th><th>Meaning &amp; Action</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><span class="badge badge-ok">BOUND_TRX</span></td><td>SMPP</td><td>Connected and authenticated in Transceiver mode (ready to send &amp; receive DLRs).</td></tr>
+              <tr><td><span class="badge badge-ok">ESME_ROK</span></td><td>SMPP</td><td>Bind or <code>submit_sm</code> accepted by the provider SMSC.</td></tr>
+              <tr><td><span class="badge badge-err">Errno 111 (Connection refused)</span></td><td>TCP</td><td>Port is closed or your public IP is not whitelisted on the provider's firewall.</td></tr>
+              <tr><td><span class="badge badge-err">TCP timed out</span></td><td>TCP</td><td>Firewall is dropping packets or host/port is unreachable.</td></tr>
+              <tr><td><span class="badge badge-err">ESME_RINVPASWD / RINVSYSID</span></td><td>SMPP</td><td>TCP succeeded, but System ID (username) or Password is incorrect.</td></tr>
+              <tr><td><span class="badge badge-warn">ESME_RBINDFAIL</span></td><td>SMPP</td><td>Bind rejected (e.g., max concurrent binds exceeded, account inactive, or IP restriction).</td></tr>
+              <tr><td><span class="badge badge-ok">DELIVRD (err: 000)</span></td><td>DLR</td><td>Message delivered to the recipient handset.</td></tr>
+              <tr><td><span class="badge badge-err">REJECTD / UNDELIV</span></td><td>DLR</td><td>Carrier rejected or failed to deliver (check DLT template/sender ID or recipient number).</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Docker &amp; CLI Quick Commands</h2>
+        <pre># Start all services (Jasmin, Redis, RabbitMQ, Web UI)
+docker compose up -d
+
+# Check container health
+docker compose ps
+
+# Rebuild Web UI after code changes
+docker compose up -d --build
+
+# Run CLI inside the container
+docker compose exec smpp_ui python3 cli.py list-connectors
+docker compose exec smpp_ui python3 cli.py test-tcp --host 115.112.247.26 --port 2002
+docker compose exec smpp_ui python3 cli.py test-bind --cid iotiv_140
+docker compose exec smpp_ui python3 cli.py sms-history</pre>
       </div>
     </section>
   </main>
@@ -555,7 +628,7 @@
     }
 
     const initialTab = location.hash.replace('#', '');
-    if (['connectors', 'test', 'sms', 'logs'].includes(initialTab)) {
+    if (['connectors', 'test', 'sms', 'logs', 'docs'].includes(initialTab)) {
       switchTab(initialTab);
     }
     refreshAll();

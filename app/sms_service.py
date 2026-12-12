@@ -107,7 +107,7 @@ def send_test_sms(
     ensure_api_user_and_group()
     set_default_mt_route(cid)
 
-    callback_url = dlr_url or f"http://host.docker.internal:{settings.DLR_CALLBACK_PORT}/api/dlr"
+    callback_url = dlr_url or f"http://{settings.DLR_CALLBACK_HOST}:{settings.DLR_CALLBACK_PORT}/api/dlr"
     params = {
         "username": settings.API_USER,
         "password": settings.API_PASSWORD,
