@@ -158,6 +158,51 @@
     button.secondary { background: #334155; color: var(--text); }
     button.danger { background: var(--err); color: #fff; }
     button.ok { background: var(--ok); color: #020617; }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .alert-box {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      z-index: 1000;
+      max-width: 420px;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 0.88rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .alert-box.show { display: flex; }
+    .alert-box.ok { border-color: var(--ok); background: #0f291e; color: #bbf7d0; }
+    .alert-box.err { border-color: var(--err); background: #2c1215; color: #fecaca; }
+    .alert-box.info { border-color: var(--accent); background: #0c2336; color: #bae6fd; }
+    .alert-close {
+      background: transparent;
+      color: inherit;
+      padding: 0 0.35rem;
+      font-size: 1rem;
+      line-height: 1;
+    }
+    .spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: -2px;
+      margin-right: 0.35rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
     .table-wrap {
       width: 100%;
       overflow-x: auto;
@@ -215,10 +260,15 @@
   </style>
 </head>
 <body>
+  <div id="alertBox" class="alert-box" role="alert">
+    <span id="alertText"></span>
+    <button class="alert-close" onclick="hideAlert()" aria-label="Close">&times;</button>
+  </div>
+
   <header>
     <h1>Jasmin SMS Gateway &mdash; Local SMPP Testing Console</h1>
     <div class="header-actions">
-      <button class="secondary" onclick="refreshAll()">Refresh All</button>
+      <button id="refreshAllBtn" class="secondary" onclick="refreshAll(this)">Refresh All</button>
     </div>
   </header>
 
@@ -266,7 +316,7 @@
             <div><label>Timeout (sec)</label><input name="bind_timeout" type="number" value="30" /></div>
           </div>
           <div style="margin-top: 0.9rem;">
-            <button type="submit">Save Connector</button>
+            <button id="saveConnectorBtn" type="submit">Save Connector</button>
           </div>
         </form>
       </div>
@@ -306,8 +356,8 @@
           </div>
         </div>
         <div class="row-actions" style="margin-top: 0.9rem;">
-          <button onclick="runTcpTest()">Test TCP Connectivity</button>
-          <button class="ok" onclick="runDirectBindTest()">Test SMPP Bind (Direct)</button>
+          <button onclick="runTcpTest(this)">Test TCP Connectivity</button>
+          <button class="ok" onclick="runDirectBindTest(this)">Test SMPP Bind (Direct)</button>
         </div>
         <pre id="testOutput">Run a TCP or SMPP Bind test to inspect results...</pre>
       </div>
@@ -331,7 +381,7 @@
             <textarea id="smsContent" rows="2" placeholder="Test SMS from Jasmin" required></textarea>
           </div>
           <div style="margin-top: 0.75rem;">
-            <button type="submit">Send Test SMS</button>
+            <button id="sendSmsBtn" type="submit">Send Test SMS</button>
           </div>
         </form>
         <pre id="smsOutput" style="margin-top: 0.75rem;">No SMS sent in this session yet.</pre>
@@ -341,8 +391,8 @@
           <table>
             <thead>
               <tr>
-                <th>Message ID</th><th>CID</th><th>Sender</th><th>Recipient</th>
-                <th>Submit</th><th>DLR Status</th><th>Err</th><th>Submitted</th><th>Delivered</th>
+                <th>Message ID</th><th>CID</th><th>Sender</th><th>Recipient</th><th>Message</th>
+                <th>Submit</th><th>DLR Status</th><th>Err</th><th>Submitted (IST)</th><th>Delivered (IST)</th>
               </tr>
             </thead>
             <tbody id="smsHistoryBody"></tbody>
@@ -367,7 +417,7 @@
             <option value="submit_errors">Submit Errors</option>
             <option value="dlr_events">DLR Events</option>
           </select>
-          <button class="secondary" onclick="loadLogs()">Reload Logs</button>
+          <button class="secondary" onclick="loadLogs(this)">Reload Logs</button>
         </div>
         <pre id="logsOutput" style="margin-top: 0.75rem;"></pre>
       </div>
@@ -446,6 +496,33 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
 
   <script>
     let lastLogs = { lines: [], categorized: {} };
+    let alertTimer = null;
+
+    function showAlert(message, type = 'info') {
+      const box = document.getElementById('alertBox');
+      const text = document.getElementById('alertText');
+      box.className = `alert-box show ${type}`;
+      text.textContent = message;
+      clearTimeout(alertTimer);
+      alertTimer = setTimeout(hideAlert, 4500);
+    }
+
+    function hideAlert() {
+      document.getElementById('alertBox').classList.remove('show');
+    }
+
+    async function withButtonLoading(btn, loadingText, fn) {
+      if (!btn) return fn();
+      const origHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span>${loadingText}`;
+      try {
+        return await fn();
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
+    }
 
     function switchTab(tabName) {
       document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -469,28 +546,45 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
 
     async function addConnector(e) {
       e.preventDefault();
+      const btn = document.getElementById('saveConnectorBtn');
       const fd = new FormData(e.target);
       const body = Object.fromEntries(fd.entries());
-      try {
-        await api('/api/connectors', { method: 'POST', body: JSON.stringify(body) });
-        e.target.reset();
-        await refreshAll();
-      } catch (err) { alert(err.message); }
+      await withButtonLoading(btn, 'Saving...', async () => {
+        try {
+          await api('/api/connectors', { method: 'POST', body: JSON.stringify(body) });
+          e.target.reset();
+          await refreshAll();
+          showAlert(`Connector "${body.cid}" saved successfully.`, 'ok');
+        } catch (err) {
+          showAlert(err.message, 'err');
+        }
+      });
     }
 
-    async function connectorAction(cid, action) {
-      try {
-        if (action === 'delete') {
-          await api(`/api/connectors/${cid}`, { method: 'DELETE' });
-        } else if (action === 'bind') {
-          const res = await api('/api/test/bind', { method: 'POST', body: JSON.stringify({ cid }) });
-          document.getElementById('testOutput').textContent = JSON.stringify(res, null, 2);
-          switchTab('test');
-        } else {
-          await api(`/api/connectors/${cid}/${action}`, { method: 'POST', body: '{}' });
+    async function connectorAction(cid, action, btn) {
+      const label = action === 'delete' ? 'Removing...' : (action === 'bind' ? 'Testing...' : 'Working...');
+      await withButtonLoading(btn, label, async () => {
+        try {
+          if (action === 'delete') {
+            await api(`/api/connectors/${cid}`, { method: 'DELETE' });
+            showAlert(`Connector "${cid}" removed.`, 'ok');
+          } else if (action === 'bind') {
+            const res = await api('/api/test/bind', { method: 'POST', body: JSON.stringify({ cid }) });
+            document.getElementById('testOutput').textContent = JSON.stringify(res, null, 2);
+            switchTab('test');
+            showAlert(
+              res.bind_success ? `Connector "${cid}" bound (${res.bind_status}).` : `Bind failed for "${cid}": ${res.error || res.bind_status}`,
+              res.bind_success ? 'ok' : 'err'
+            );
+          } else {
+            await api(`/api/connectors/${cid}/${action}`, { method: 'POST', body: '{}' });
+            showAlert(`Connector "${cid}" ${action}ed.`, 'ok');
+          }
+          await refreshAll();
+        } catch (err) {
+          showAlert(err.message, 'err');
         }
-        await refreshAll();
-      } catch (err) { alert(err.message); }
+      });
     }
 
     async function loadConnectors() {
@@ -524,10 +618,10 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
             <td><span class="badge ${badge}">${c.session}</span></td>
             <td>
               <div class="row-actions">
-                <button class="ok" onclick="connectorAction('${c.cid}', 'bind')">Test Bind</button>
-                <button class="secondary" onclick="connectorAction('${c.cid}', 'start')">Start</button>
-                <button class="secondary" onclick="connectorAction('${c.cid}', 'stop')">Stop</button>
-                <button class="danger" onclick="connectorAction('${c.cid}', 'delete')">Remove</button>
+                <button class="ok" onclick="connectorAction('${c.cid}', 'bind', this)">Test Bind</button>
+                <button class="secondary" onclick="connectorAction('${c.cid}', 'start', this)">Start</button>
+                <button class="secondary" onclick="connectorAction('${c.cid}', 'stop', this)">Stop</button>
+                <button class="danger" onclick="connectorAction('${c.cid}', 'delete', this)">Remove</button>
               </div>
             </td>
           </tr>`;
@@ -538,53 +632,89 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
       if (prevLog) logCid.value = prevLog;
     }
 
-    async function runTcpTest() {
+    async function runTcpTest(btn) {
       const out = document.getElementById('testOutput');
-      try {
-        const res = await api('/api/test/tcp', {
-          method: 'POST',
-          body: JSON.stringify({
-            host: document.getElementById('testHost').value,
-            port: Number(document.getElementById('testPort').value),
-          }),
-        });
-        out.textContent = JSON.stringify(res, null, 2);
-      } catch (err) { out.textContent = 'ERROR: ' + err.message; }
+      await withButtonLoading(btn, 'Testing TCP...', async () => {
+        try {
+          const res = await api('/api/test/tcp', {
+            method: 'POST',
+            body: JSON.stringify({
+              host: document.getElementById('testHost').value,
+              port: Number(document.getElementById('testPort').value),
+            }),
+          });
+          out.textContent = JSON.stringify(res, null, 2);
+          showAlert(
+            res.tcp_reachable ? `TCP reachable (${res.latency_ms} ms)` : `TCP failed: ${res.error}`,
+            res.tcp_reachable ? 'ok' : 'err'
+          );
+        } catch (err) {
+          out.textContent = 'ERROR: ' + err.message;
+          showAlert(err.message, 'err');
+        }
+      });
     }
 
-    async function runDirectBindTest() {
+    async function runDirectBindTest(btn) {
       const out = document.getElementById('testOutput');
-      try {
-        const res = await api('/api/test/bind', {
-          method: 'POST',
-          body: JSON.stringify({
-            host: document.getElementById('testHost').value,
-            port: Number(document.getElementById('testPort').value),
-            username: document.getElementById('testUser').value,
-            password: document.getElementById('testPass').value,
-            bind_mode: document.getElementById('testBind').value,
-          }),
-        });
-        out.textContent = JSON.stringify(res, null, 2);
-      } catch (err) { out.textContent = 'ERROR: ' + err.message; }
+      await withButtonLoading(btn, 'Testing Bind...', async () => {
+        try {
+          const res = await api('/api/test/bind', {
+            method: 'POST',
+            body: JSON.stringify({
+              host: document.getElementById('testHost').value,
+              port: Number(document.getElementById('testPort').value),
+              username: document.getElementById('testUser').value,
+              password: document.getElementById('testPass').value,
+              bind_mode: document.getElementById('testBind').value,
+            }),
+          });
+          out.textContent = JSON.stringify(res, null, 2);
+          showAlert(
+            res.bind_success ? `Direct SMPP Bind succeeded (${res.bind_status})` : `Bind failed: ${res.provider_response || res.error}`,
+            res.bind_success ? 'ok' : 'err'
+          );
+        } catch (err) {
+          out.textContent = 'ERROR: ' + err.message;
+          showAlert(err.message, 'err');
+        }
+      });
     }
 
     async function sendSms(e) {
       e.preventDefault();
+      const btn = document.getElementById('sendSmsBtn');
       const out = document.getElementById('smsOutput');
-      try {
-        const res = await api('/api/sms/send', {
-          method: 'POST',
-          body: JSON.stringify({
-            cid: document.getElementById('smsCid').value,
-            sender_id: document.getElementById('smsSender').value,
-            recipient: document.getElementById('smsTo').value,
-            content: document.getElementById('smsContent').value,
-          }),
-        });
-        out.textContent = JSON.stringify(res, null, 2);
-        await loadSmsHistory();
-      } catch (err) { out.textContent = 'ERROR: ' + err.message; }
+      await withButtonLoading(btn, 'Sending...', async () => {
+        try {
+          const res = await api('/api/sms/send', {
+            method: 'POST',
+            body: JSON.stringify({
+              cid: document.getElementById('smsCid').value,
+              sender_id: document.getElementById('smsSender').value,
+              recipient: document.getElementById('smsTo').value,
+              content: document.getElementById('smsContent').value,
+            }),
+          });
+          out.textContent = JSON.stringify(res, null, 2);
+          await loadSmsHistory();
+          showAlert(
+            res.submit_status === 'SUBMITTED' ? `SMS submitted (ID: ${res.message_id})` : `SMS submit failed: ${res.submit_response}`,
+            res.submit_status === 'SUBMITTED' ? 'ok' : 'err'
+          );
+        } catch (err) {
+          out.textContent = 'ERROR: ' + err.message;
+          showAlert(err.message, 'err');
+        }
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
     async function loadSmsHistory() {
@@ -593,28 +723,34 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
       const tbody = document.getElementById('smsHistoryBody');
       tbody.innerHTML = '';
       if (!data.messages.length) {
-        tbody.innerHTML = '<tr><td colspan="9" style="color: var(--muted);">No test SMS sent yet.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" style="color: var(--muted);">No test SMS sent yet.</td></tr>';
       }
       for (const m of data.messages) {
+        const dlr = m.delivery_status || 'PENDING';
+        const dlrBadge = dlr === 'DELIVRD' ? 'badge-ok' : (dlr === 'PENDING' ? 'badge-warn' : 'badge-err');
         tbody.innerHTML += `
           <tr>
-            <td>${m.message_id || '-'}</td>
-            <td>${m.cid}</td>
-            <td>${m.sender_id}</td>
-            <td>${m.recipient}</td>
-            <td><span class="badge ${m.submit_status === 'SUBMITTED' ? 'badge-ok' : 'badge-err'}">${m.submit_status}</span></td>
-            <td>${m.delivery_status || 'PENDING'}</td>
-            <td>${m.error_code || '-'}</td>
-            <td>${m.submitted_at || '-'}</td>
-            <td>${m.delivered_at || '-'}</td>
+            <td>${escapeHtml(m.message_id || '-')}</td>
+            <td>${escapeHtml(m.cid)}</td>
+            <td>${escapeHtml(m.sender_id)}</td>
+            <td>${escapeHtml(m.recipient)}</td>
+            <td style="max-width: 220px; white-space: normal; word-break: break-word;">${escapeHtml(m.content || '-')}</td>
+            <td><span class="badge ${m.submit_status === 'SUBMITTED' ? 'badge-ok' : 'badge-err'}">${escapeHtml(m.submit_status)}</span></td>
+            <td><span class="badge ${dlrBadge}">${escapeHtml(dlr)}</span></td>
+            <td>${escapeHtml(m.error_code || '-')}</td>
+            <td>${escapeHtml(m.submitted_at || '-')}</td>
+            <td>${escapeHtml(m.delivered_at || '-')}</td>
           </tr>`;
       }
     }
 
-    async function loadLogs() {
-      const cid = document.getElementById('logCid').value;
-      lastLogs = await api(`/api/logs?cid=${encodeURIComponent(cid)}&lines=120`);
-      renderLogs();
+    async function loadLogs(btn) {
+      await withButtonLoading(btn, 'Loading...', async () => {
+        const cid = document.getElementById('logCid').value;
+        lastLogs = await api(`/api/logs?cid=${encodeURIComponent(cid)}&lines=120`);
+        renderLogs();
+        if (btn) showAlert('Logs reloaded.', 'ok');
+      });
     }
 
     function renderLogs() {
@@ -623,8 +759,16 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
       document.getElementById('logsOutput').textContent = lines.length ? lines.join('\n') : 'No matching log entries.';
     }
 
-    async function refreshAll() {
-      await Promise.all([loadConnectors(), loadSmsHistory(), loadLogs()]);
+    async function refreshAll(btn) {
+      const targetBtn = btn || document.getElementById('refreshAllBtn');
+      await withButtonLoading(targetBtn, 'Loading...', async () => {
+        try {
+          await Promise.all([loadConnectors(), loadSmsHistory(), loadLogs()]);
+          if (btn) showAlert('All tabs refreshed.', 'ok');
+        } catch (err) {
+          showAlert('Refresh failed: ' + err.message, 'err');
+        }
+      });
     }
 
     const initialTab = location.hash.replace('#', '');

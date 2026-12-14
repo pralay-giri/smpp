@@ -1,5 +1,6 @@
 """MT routing, HTTP API user setup, SMS sending, and DLR tracking."""
 
+from datetime import datetime, timedelta, timezone
 import re
 import urllib.error
 import urllib.parse
@@ -200,6 +201,29 @@ def record_dlr(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _format_utc_to_local(ts: str | None) -> str | None:
+    if not ts:
+        return ts
+    try:
+        dt = datetime.strptime(ts.strip(), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+        local_dt = dt.astimezone(timezone(timedelta(minutes=settings.TZ_OFFSET_MINUTES)))
+        return local_dt.strftime("%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return ts
+
+
+def _format_dlr_timestamp(ts: str | None) -> str | None:
+    if not ts:
+        return ts
+    raw = ts.strip()
+    for fmt in ("%y%m%d%H%M%S", "%y%m%d%H%M"):
+        try:
+            return datetime.strptime(raw, fmt).strftime("%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            continue
+    return _format_utc_to_local(raw)
+
+
 def list_sms_history(limit: int = 50) -> list[dict[str, Any]]:
     with get_conn() as conn:
         rows = conn.execute(
@@ -214,7 +238,13 @@ def list_sms_history(limit: int = 50) -> list[dict[str, Any]]:
             """,
             (limit,),
         ).fetchall()
-        return [dict(r) for r in rows]
+        results = []
+        for r in rows:
+            item = dict(r)
+            item["submitted_at"] = _format_utc_to_local(item.get("submitted_at"))
+            item["delivered_at"] = _format_dlr_timestamp(item.get("delivered_at"))
+            results.append(item)
+        return results
 
 
 def list_dlr_events(limit: int = 50) -> list[dict[str, Any]]:

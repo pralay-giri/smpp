@@ -79,8 +79,12 @@ services:
       - JASMIN_API_PASSWORD=${JASMIN_API_PASSWORD:-smpp_tester_pwd}
       - WEB_UI_HOST=0.0.0.0
       - WEB_UI_PORT=8080
-      - DLR_CALLBACK_HOST=smpp_ui
+      - DLR_CALLBACK_HOST=smpp-ui
       - DLR_CALLBACK_PORT=${DLR_CALLBACK_PORT:-8081}
+    networks:
+      default:
+        aliases:
+          - smpp-ui
     volumes:
       - ./data:/app/data
       - ./logs/jasmin:/app/logs/jasmin:ro
