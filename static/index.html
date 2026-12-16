@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -17,8 +18,13 @@
       --err: #ef4444;
       --warn: #f59e0b;
     }
-    * { box-sizing: border-box; }
-    html, body {
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
       margin: 0;
       padding: 0;
       max-width: 100%;
@@ -28,6 +34,7 @@
       color: var(--text);
       line-height: 1.5;
     }
+
     header {
       background: var(--panel-alt);
       border-bottom: 1px solid var(--border);
@@ -38,16 +45,19 @@
       justify-content: space-between;
       align-items: center;
     }
+
     header h1 {
       margin: 0;
       font-size: 1.1rem;
       color: var(--accent);
     }
+
     .header-actions {
       display: flex;
       gap: 0.5rem;
       align-items: center;
     }
+
     .tabs-bar {
       background: var(--panel-alt);
       border-bottom: 1px solid var(--border);
@@ -57,6 +67,7 @@
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
     }
+
     .tab-btn {
       background: transparent;
       color: var(--muted);
@@ -70,15 +81,18 @@
       white-space: nowrap;
       transition: color 0.15s, border-color 0.15s, background 0.15s;
     }
+
     .tab-btn:hover {
       color: var(--text);
       background: rgba(56, 189, 248, 0.06);
     }
+
     .tab-btn.active {
       color: var(--accent);
       border-bottom-color: var(--accent);
       background: rgba(56, 189, 248, 0.08);
     }
+
     .tab-count {
       display: inline-block;
       margin-left: 0.35rem;
@@ -88,20 +102,24 @@
       background: #334155;
       color: var(--text);
     }
+
     main {
       width: 100%;
       max-width: 1200px;
       margin: 1.25rem auto;
       padding: 0 1rem 2rem;
     }
+
     .tab-panel {
       display: none;
       gap: 1.25rem;
       flex-direction: column;
     }
+
     .tab-panel.active {
       display: flex;
     }
+
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -110,32 +128,40 @@
       width: 100%;
       min-width: 0;
     }
+
     .card h2 {
       margin: 0 0 0.9rem;
       font-size: 1rem;
       border-bottom: 1px solid var(--border);
       padding-bottom: 0.5rem;
     }
+
     .card h3 {
       margin: 1.25rem 0 0.5rem;
       font-size: 0.9rem;
       color: var(--muted);
     }
+
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 0.75rem;
     }
-    .grid > div {
+
+    .grid>div {
       min-width: 0;
     }
+
     label {
       display: block;
       font-size: 0.8rem;
       color: var(--muted);
       margin-bottom: 0.25rem;
     }
-    input, select, textarea {
+
+    input,
+    select,
+    textarea {
       width: 100%;
       max-width: 100%;
       padding: 0.5rem 0.65rem;
@@ -145,6 +171,7 @@
       color: var(--text);
       font-size: 0.9rem;
     }
+
     button {
       background: var(--accent);
       color: #020617;
@@ -155,13 +182,27 @@
       cursor: pointer;
       font-size: 0.85rem;
     }
-    button.secondary { background: #334155; color: var(--text); }
-    button.danger { background: var(--err); color: #fff; }
-    button.ok { background: var(--ok); color: #020617; }
+
+    button.secondary {
+      background: #334155;
+      color: var(--text);
+    }
+
+    button.danger {
+      background: var(--err);
+      color: #fff;
+    }
+
+    button.ok {
+      background: var(--ok);
+      color: #020617;
+    }
+
     button:disabled {
       opacity: 0.55;
       cursor: not-allowed;
     }
+
     .alert-box {
       position: fixed;
       top: 1rem;
@@ -180,10 +221,29 @@
       justify-content: space-between;
       gap: 0.75rem;
     }
-    .alert-box.show { display: flex; }
-    .alert-box.ok { border-color: var(--ok); background: #0f291e; color: #bbf7d0; }
-    .alert-box.err { border-color: var(--err); background: #2c1215; color: #fecaca; }
-    .alert-box.info { border-color: var(--accent); background: #0c2336; color: #bae6fd; }
+
+    .alert-box.show {
+      display: flex;
+    }
+
+    .alert-box.ok {
+      border-color: var(--ok);
+      background: #0f291e;
+      color: #bbf7d0;
+    }
+
+    .alert-box.err {
+      border-color: var(--err);
+      background: #2c1215;
+      color: #fecaca;
+    }
+
+    .alert-box.info {
+      border-color: var(--accent);
+      background: #0c2336;
+      color: #bae6fd;
+    }
+
     .alert-close {
       background: transparent;
       color: inherit;
@@ -191,6 +251,7 @@
       font-size: 1rem;
       line-height: 1;
     }
+
     .spinner {
       display: inline-block;
       width: 12px;
@@ -202,25 +263,39 @@
       vertical-align: -2px;
       margin-right: 0.35rem;
     }
-    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
     .table-wrap {
       width: 100%;
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
     }
+
     table {
       width: 100%;
       border-collapse: collapse;
       font-size: 0.85rem;
       min-width: 680px;
     }
-    th, td {
+
+    th,
+    td {
       text-align: left;
       padding: 0.55rem 0.5rem;
       border-bottom: 1px solid var(--border);
       white-space: nowrap;
     }
-    th { color: var(--muted); font-weight: 600; }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
     .badge {
       display: inline-block;
       padding: 0.15rem 0.45rem;
@@ -228,9 +303,22 @@
       font-size: 0.75rem;
       font-weight: 600;
     }
-    .badge-ok { background: rgba(34,197,94,0.2); color: var(--ok); }
-    .badge-err { background: rgba(239,68,68,0.2); color: var(--err); }
-    .badge-warn { background: rgba(245,158,11,0.2); color: var(--warn); }
+
+    .badge-ok {
+      background: rgba(34, 197, 94, 0.2);
+      color: var(--ok);
+    }
+
+    .badge-err {
+      background: rgba(239, 68, 68, 0.2);
+      color: var(--err);
+    }
+
+    .badge-warn {
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--warn);
+    }
+
     pre {
       background: var(--panel-alt);
       border: 1px solid var(--border);
@@ -242,23 +330,48 @@
       white-space: pre-wrap;
       word-break: break-word;
     }
+
     .row-actions {
       display: flex;
       gap: 0.4rem;
       flex-wrap: wrap;
       align-items: center;
     }
+
     @media (max-width: 640px) {
-      header { padding: 0.75rem 1rem; }
-      header h1 { font-size: 0.98rem; }
-      .tabs-bar { padding: 0 0.5rem; }
-      .tab-btn { padding: 0.65rem 0.75rem; font-size: 0.82rem; }
-      main { padding: 0 0.65rem 1.5rem; margin-top: 0.9rem; }
-      .card { padding: 0.9rem; }
-      .grid { grid-template-columns: 1fr; }
+      header {
+        padding: 0.75rem 1rem;
+      }
+
+      header h1 {
+        font-size: 0.98rem;
+      }
+
+      .tabs-bar {
+        padding: 0 0.5rem;
+      }
+
+      .tab-btn {
+        padding: 0.65rem 0.75rem;
+        font-size: 0.82rem;
+      }
+
+      main {
+        padding: 0 0.65rem 1.5rem;
+        margin-top: 0.9rem;
+      }
+
+      .card {
+        padding: 0.9rem;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
+
 <body>
   <div id="alertBox" class="alert-box" role="alert">
     <span id="alertText"></span>
@@ -294,29 +407,35 @@
     <!-- Tab 1: Connectors -->
     <section id="tab-connectors" class="tab-panel active">
       <div class="card">
-        <h2>Configure Third-Party SMPP Connector (smppccm)</h2>
-        <form id="connectorForm" onsubmit="addConnector(event)">
+        <h2 id="connectorFormTitle">Configure Third-Party SMPP Connector (smppccm)</h2>
+        <form id="connectorForm" onsubmit="saveConnector(event)">
           <div class="grid">
-            <div><label>Connection ID *</label><input name="cid" placeholder="airtel_prod" required /></div>
-            <div><label>Provider Name *</label><input name="provider_name" placeholder="Airtel" required /></div>
-            <div><label>SMSC Host / IP *</label><input name="host" placeholder="smpp.provider.com" required /></div>
-            <div><label>SMSC Port *</label><input name="port" type="number" value="2775" required /></div>
-            <div><label>System ID / Username *</label><input name="username" required /></div>
-            <div><label>Password *</label><input name="password" type="password" required /></div>
-            <div><label>System Type</label><input name="systype" placeholder="optional" /></div>
+            <div><label>Connection ID *</label><input id="cCid" name="cid" placeholder="airtel_prod" required /></div>
+            <div><label>Provider Name *</label><input id="cProvider" name="provider_name" placeholder="Airtel"
+                required /></div>
+            <div><label>SMSC Host / IP *</label><input id="cHost" name="host" placeholder="smpp.provider.com"
+                required /></div>
+            <div><label>SMSC Port *</label><input id="cPort" name="port" type="number" value="2002" required /></div>
+            <div><label>System ID / Username *</label><input id="cUser" name="username" required /></div>
+            <div><label>Password <span id="pwdReqMark">*</span></label><input id="cPass" name="password" type="password"
+                required /></div>
+            <div><label>System Type</label><input id="cSystype" name="systype" placeholder="optional" /></div>
             <div>
               <label>Bind Mode</label>
-              <select name="bind_mode">
+              <select id="cBind" name="bind_mode">
                 <option value="TRX">TRX (Transceiver)</option>
                 <option value="TX">TX (Transmitter)</option>
                 <option value="RX">RX (Receiver)</option>
               </select>
             </div>
-            <div><label>Submit Throughput</label><input name="submit_throughput" type="number" value="10" /></div>
-            <div><label>Timeout (sec)</label><input name="bind_timeout" type="number" value="30" /></div>
+            <div><label>Submit Throughput</label><input id="cThroughput" name="submit_throughput" type="number"
+                value="10" /></div>
+            <div><label>Timeout (sec)</label><input id="cTimeout" name="bind_timeout" type="number" value="30" /></div>
           </div>
-          <div style="margin-top: 0.9rem;">
+          <div class="row-actions" style="margin-top: 0.9rem;">
             <button id="saveConnectorBtn" type="submit">Save Connector</button>
+            <button id="cancelEditBtn" type="button" class="secondary" style="display: none;"
+              onclick="cancelEdit()">Cancel Edit</button>
           </div>
         </form>
       </div>
@@ -327,8 +446,14 @@
           <table>
             <thead>
               <tr>
-                <th>CID</th><th>Provider</th><th>SMSC</th><th>User</th>
-                <th>Mode</th><th>Service</th><th>Session</th><th>Actions</th>
+                <th>CID</th>
+                <th>Provider</th>
+                <th>SMSC</th>
+                <th>User</th>
+                <th>Mode</th>
+                <th>Service</th>
+                <th>Session</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody id="connectorsBody"></tbody>
@@ -391,8 +516,17 @@
           <table>
             <thead>
               <tr>
-                <th>Message ID</th><th>CID</th><th>Sender</th><th>Recipient</th><th>Message</th>
-                <th>Submit</th><th>DLR Status</th><th>Err</th><th>Submitted (IST)</th><th>Delivered (IST)</th>
+                <th>Message ID</th>
+                <th>CID</th>
+                <th>SMSC</th>
+                <th>Sender</th>
+                <th>Recipient</th>
+                <th>Message</th>
+                <th>Submit</th>
+                <th>DLR Status</th>
+                <th>Err</th>
+                <th>Submitted (IST)</th>
+                <th>Delivered (IST)</th>
               </tr>
             </thead>
             <tbody id="smsHistoryBody"></tbody>
@@ -439,17 +573,26 @@ Jasmin SMS Gateway (Redis + RabbitMQ)
 Third-Party SMSC (Provider IP:Port)</pre>
         <p style="color: var(--muted); font-size: 0.88rem; margin-bottom: 0;">
           Jasmin operates strictly as an <strong>SMPP Client</strong> connecting outbound to your SMS provider.
-          Provider credentials are stored in Jasmin's persistent volume (<code>jasmin_config</code>) and non-sensitive metadata/DLR history in <code>data/smpp_test.db</code>. Passwords are never logged or exposed in the UI.
+          Provider credentials are stored in Jasmin's persistent volume (<code>jasmin_config</code>) and non-sensitive
+          metadata/DLR history in <code>data/smpp_test.db</code>. Passwords are never logged or exposed in the UI.
         </p>
       </div>
 
       <div class="card">
         <h2>Step-by-Step Testing Workflow</h2>
         <ol style="padding-left: 1.25rem; margin: 0; font-size: 0.9rem; display: grid; gap: 0.5rem;">
-          <li><strong>Add Connector (Connectors tab):</strong> Enter Connection ID, Provider Name, SMSC Host/IP, Port, System ID/Username, Password, and Bind Mode (<code>TRX</code>, <code>TX</code>, or <code>RX</code>), then click <strong>Save Connector</strong>.</li>
-          <li><strong>Test TCP &amp; Bind (Connection &amp; Bind Test tab):</strong> Click <strong>Test Bind</strong> on a saved connector, or test ad-hoc credentials directly using <strong>Test TCP Connectivity</strong> and <strong>Test SMPP Bind (Direct)</strong>. Wait for <code>BOUND_TRX</code> (or <code>BOUND_TX</code>/<code>BOUND_RX</code>).</li>
-          <li><strong>Send Test SMS &amp; Check DLR (Send SMS &amp; DLR tab):</strong> Select the bound connector, enter your approved Sender ID, Recipient Mobile, and message, then click <strong>Send Test SMS</strong>. Click <strong>Refresh All</strong> to see the carrier DLR status.</li>
-          <li><strong>Inspect Logs (Connection Logs tab):</strong> Filter redacted Jasmin logs by connector and error category (TCP errors, Auth/Bind failures, Disconnects, Submit errors, DLR events).</li>
+          <li><strong>Add Connector (Connectors tab):</strong> Enter Connection ID, Provider Name, SMSC Host/IP, Port,
+            System ID/Username, Password, and Bind Mode (<code>TRX</code>, <code>TX</code>, or <code>RX</code>), then
+            click <strong>Save Connector</strong>.</li>
+          <li><strong>Test TCP &amp; Bind (Connection &amp; Bind Test tab):</strong> Click <strong>Test Bind</strong> on
+            a saved connector, or test ad-hoc credentials directly using <strong>Test TCP Connectivity</strong> and
+            <strong>Test SMPP Bind (Direct)</strong>. Wait for <code>BOUND_TRX</code> (or
+            <code>BOUND_TX</code>/<code>BOUND_RX</code>).</li>
+          <li><strong>Send Test SMS &amp; Check DLR (Send SMS &amp; DLR tab):</strong> Select the bound connector, enter
+            your approved Sender ID, Recipient Mobile, and message, then click <strong>Send Test SMS</strong>. Click
+            <strong>Refresh All</strong> to see the carrier DLR status.</li>
+          <li><strong>Inspect Logs (Connection Logs tab):</strong> Filter redacted Jasmin logs by connector and error
+            category (TCP errors, Auth/Bind failures, Disconnects, Submit errors, DLR events).</li>
         </ol>
       </div>
 
@@ -458,17 +601,53 @@ Third-Party SMSC (Provider IP:Port)</pre>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Code / Status</th><th>Layer</th><th>Meaning &amp; Action</th></tr>
+              <tr>
+                <th>Code / Status</th>
+                <th>Layer</th>
+                <th>Meaning &amp; Action</th>
+              </tr>
             </thead>
             <tbody>
-              <tr><td><span class="badge badge-ok">BOUND_TRX</span></td><td>SMPP</td><td>Connected and authenticated in Transceiver mode (ready to send &amp; receive DLRs).</td></tr>
-              <tr><td><span class="badge badge-ok">ESME_ROK</span></td><td>SMPP</td><td>Bind or <code>submit_sm</code> accepted by the provider SMSC.</td></tr>
-              <tr><td><span class="badge badge-err">Errno 111 (Connection refused)</span></td><td>TCP</td><td>Port is closed or your public IP is not whitelisted on the provider's firewall.</td></tr>
-              <tr><td><span class="badge badge-err">TCP timed out</span></td><td>TCP</td><td>Firewall is dropping packets or host/port is unreachable.</td></tr>
-              <tr><td><span class="badge badge-err">ESME_RINVPASWD / RINVSYSID</span></td><td>SMPP</td><td>TCP succeeded, but System ID (username) or Password is incorrect.</td></tr>
-              <tr><td><span class="badge badge-warn">ESME_RBINDFAIL</span></td><td>SMPP</td><td>Bind rejected (e.g., max concurrent binds exceeded, account inactive, or IP restriction).</td></tr>
-              <tr><td><span class="badge badge-ok">DELIVRD (err: 000)</span></td><td>DLR</td><td>Message delivered to the recipient handset.</td></tr>
-              <tr><td><span class="badge badge-err">REJECTD / UNDELIV</span></td><td>DLR</td><td>Carrier rejected or failed to deliver (check DLT template/sender ID or recipient number).</td></tr>
+              <tr>
+                <td><span class="badge badge-ok">BOUND_TRX</span></td>
+                <td>SMPP</td>
+                <td>Connected and authenticated in Transceiver mode (ready to send &amp; receive DLRs).</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-ok">ESME_ROK</span></td>
+                <td>SMPP</td>
+                <td>Bind or <code>submit_sm</code> accepted by the provider SMSC.</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-err">Errno 111 (Connection refused)</span></td>
+                <td>TCP</td>
+                <td>Port is closed or your public IP is not whitelisted on the provider's firewall.</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-err">TCP timed out</span></td>
+                <td>TCP</td>
+                <td>Firewall is dropping packets or host/port is unreachable.</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-err">ESME_RINVPASWD / RINVSYSID</span></td>
+                <td>SMPP</td>
+                <td>TCP succeeded, but System ID (username) or Password is incorrect.</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-warn">ESME_RBINDFAIL</span></td>
+                <td>SMPP</td>
+                <td>Bind rejected (e.g., max concurrent binds exceeded, account inactive, or IP restriction).</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-ok">DELIVRD (err: 000)</span></td>
+                <td>DLR</td>
+                <td>Message delivered to the recipient handset.</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-err">REJECTD / UNDELIV</span></td>
+                <td>DLR</td>
+                <td>Carrier rejected or failed to deliver (check DLT template/sender ID or recipient number).</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -496,6 +675,8 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
 
   <script>
     let lastLogs = { lines: [], categorized: {} };
+    let connectorsCache = {};
+    let editingCid = null;
     let alertTimer = null;
 
     function showAlert(message, type = 'info') {
@@ -544,17 +725,60 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
       return data;
     }
 
-    async function addConnector(e) {
+    function editConnector(cid) {
+      const c = connectorsCache[cid];
+      if (!c) return;
+      editingCid = cid;
+      document.getElementById('connectorFormTitle').textContent = `Edit SMPP Connector: ${cid}`;
+      document.getElementById('cCid').value = c.cid;
+      document.getElementById('cCid').readOnly = true;
+      document.getElementById('cProvider').value = c.provider_name || '';
+      document.getElementById('cHost').value = c.host || '';
+      document.getElementById('cPort').value = c.port || 2775;
+      document.getElementById('cUser').value = c.username || '';
+      const pwdEl = document.getElementById('cPass');
+      pwdEl.value = '';
+      pwdEl.required = false;
+      pwdEl.placeholder = 'Leave blank to keep existing';
+      document.getElementById('pwdReqMark').textContent = '(optional)';
+      document.getElementById('cSystype').value = c.systype || '';
+      const modeMap = { transceiver: 'TRX', transmitter: 'TX', receiver: 'RX' };
+      document.getElementById('cBind').value = modeMap[(c.bind_mode || '').toLowerCase()] || 'TRX';
+      document.getElementById('cThroughput').value = c.submit_throughput || 10;
+      document.getElementById('cTimeout').value = c.bind_timeout || 30;
+      document.getElementById('saveConnectorBtn').textContent = 'Update Connector';
+      document.getElementById('cancelEditBtn').style.display = 'inline-block';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelEdit() {
+      editingCid = null;
+      document.getElementById('connectorForm').reset();
+      document.getElementById('connectorFormTitle').textContent = 'Configure Third-Party SMPP Connector (smppccm)';
+      document.getElementById('cCid').readOnly = false;
+      const pwdEl = document.getElementById('cPass');
+      pwdEl.required = true;
+      pwdEl.placeholder = '';
+      document.getElementById('pwdReqMark').textContent = '*';
+      document.getElementById('saveConnectorBtn').textContent = 'Save Connector';
+      document.getElementById('cancelEditBtn').style.display = 'none';
+    }
+
+    async function saveConnector(e) {
       e.preventDefault();
       const btn = document.getElementById('saveConnectorBtn');
       const fd = new FormData(e.target);
       const body = Object.fromEntries(fd.entries());
-      await withButtonLoading(btn, 'Saving...', async () => {
+      const isEdit = Boolean(editingCid);
+      const url = isEdit ? `/api/connectors/${editingCid}` : '/api/connectors';
+      const method = isEdit ? 'PUT' : 'POST';
+      await withButtonLoading(btn, isEdit ? 'Updating...' : 'Saving...', async () => {
         try {
-          await api('/api/connectors', { method: 'POST', body: JSON.stringify(body) });
-          e.target.reset();
+          await api(url, { method, body: JSON.stringify(body) });
+          const savedCid = isEdit ? editingCid : body.cid;
+          cancelEdit();
           await refreshAll();
-          showAlert(`Connector "${body.cid}" saved successfully.`, 'ok');
+          showAlert(`Connector "${savedCid}" ${isEdit ? 'updated' : 'saved'} successfully.`, 'ok');
         } catch (err) {
           showAlert(err.message, 'err');
         }
@@ -589,6 +813,7 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
 
     async function loadConnectors() {
       const data = await api('/api/connectors');
+      connectorsCache = {};
       document.getElementById('connectorsCount').textContent = data.connectors.length;
       const tbody = document.getElementById('connectorsBody');
       const smsCid = document.getElementById('smsCid');
@@ -605,6 +830,7 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
       }
 
       for (const c of data.connectors) {
+        connectorsCache[c.cid] = c;
         const bound = (c.session || '').startsWith('BOUND_');
         const badge = bound ? 'badge-ok' : (c.service === 'started' ? 'badge-warn' : 'badge-err');
         tbody.innerHTML += `
@@ -619,6 +845,7 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
             <td>
               <div class="row-actions">
                 <button class="ok" onclick="connectorAction('${c.cid}', 'bind', this)">Test Bind</button>
+                <button class="secondary" onclick="editConnector('${c.cid}')">Edit</button>
                 <button class="secondary" onclick="connectorAction('${c.cid}', 'start', this)">Start</button>
                 <button class="secondary" onclick="connectorAction('${c.cid}', 'stop', this)">Stop</button>
                 <button class="danger" onclick="connectorAction('${c.cid}', 'delete', this)">Remove</button>
@@ -723,15 +950,17 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
       const tbody = document.getElementById('smsHistoryBody');
       tbody.innerHTML = '';
       if (!data.messages.length) {
-        tbody.innerHTML = '<tr><td colspan="10" style="color: var(--muted);">No test SMS sent yet.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="11" style="color: var(--muted);">No test SMS sent yet.</td></tr>';
       }
       for (const m of data.messages) {
         const dlr = m.delivery_status || 'PENDING';
         const dlrBadge = dlr === 'DELIVRD' ? 'badge-ok' : (dlr === 'PENDING' ? 'badge-warn' : 'badge-err');
+        const smscAddr = m.smsc_host ? `${m.smsc_host}:${m.smsc_port}` : '-';
         tbody.innerHTML += `
           <tr>
             <td>${escapeHtml(m.message_id || '-')}</td>
             <td>${escapeHtml(m.cid)}</td>
+            <td>${escapeHtml(smscAddr)}</td>
             <td>${escapeHtml(m.sender_id)}</td>
             <td>${escapeHtml(m.recipient)}</td>
             <td style="max-width: 220px; white-space: normal; word-break: break-word;">${escapeHtml(m.content || '-')}</td>
@@ -778,4 +1007,5 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
     refreshAll();
   </script>
 </body>
+
 </html>

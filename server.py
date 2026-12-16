@@ -161,6 +161,31 @@ class SmppUiHandler(BaseHTTPRequestHandler):
         except Exception as exc:
             self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
 
+    def do_PUT(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        try:
+            if path.startswith("/api/connectors/"):
+                cid = path.split("/", 3)[3]
+                data = self._read_body_json()
+                res = connectors.update_connector(
+                    cid,
+                    provider_name=data.get("provider_name"),
+                    host=data.get("host"),
+                    port=data.get("port"),
+                    username=data.get("username"),
+                    password=data.get("password") or None,
+                    bind_mode=data.get("bind_mode"),
+                    systype=data.get("systype"),
+                    submit_throughput=data.get("submit_throughput"),
+                    bind_timeout=data.get("bind_timeout"),
+                )
+                self._send_json(res)
+                return
+            self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
+        except Exception as exc:
+            self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+
     def do_DELETE(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path

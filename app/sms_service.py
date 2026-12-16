@@ -228,8 +228,10 @@ def list_sms_history(limit: int = 50) -> list[dict[str, Any]]:
     with get_conn() as conn:
         rows = conn.execute(
             """
-            SELECT m.*, d.delivery_status, d.error_code, d.delivered_at
+            SELECT m.*, p.host AS smsc_host, p.port AS smsc_port,
+                   d.delivery_status, d.error_code, d.delivered_at
             FROM sms_messages m
+            LEFT JOIN providers p ON p.cid = m.cid
             LEFT JOIN dlr_events d ON d.id = (
                 SELECT id FROM dlr_events WHERE message_id = m.message_id ORDER BY id DESC LIMIT 1
             )
