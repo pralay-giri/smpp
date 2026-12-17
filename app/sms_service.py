@@ -145,13 +145,14 @@ def send_test_sms(
         status_text = "FAILED"
 
     with get_conn() as conn:
-        conn.execute(
-            """
-            INSERT INTO sms_messages (message_id, cid, sender_id, recipient, content, submit_status, submit_response)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (message_id, cid, sender_id, recipient, content, status_text, response_body),
-        )
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO sms_messages (message_id, cid, sender_id, recipient, content, submit_status, submit_response, submitted_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, UTC_TIMESTAMP())
+                """,
+                (message_id, cid, sender_id, recipient, content, status_text, response_body),
+            )
 
     return {
         "cid": cid,
@@ -173,23 +174,25 @@ def record_dlr(payload: dict[str, Any]) -> dict[str, Any]:
     recipient = str(payload.get("to") or payload.get("dst_addr") or "").strip()
 
     with get_conn() as conn:
-        if not recipient and message_id:
-            row = conn.execute(
-                "SELECT recipient, submitted_at FROM sms_messages WHERE message_id=? ORDER BY id DESC LIMIT 1",
-                (message_id,),
-            ).fetchone()
-            if row:
-                recipient = row["recipient"]
-                if not subdate:
-                    subdate = row["submitted_at"]
+        with conn.cursor() as cur:
+            if not recipient and message_id:
+                cur.execute(
+                    "SELECT recipient, submitted_at FROM sms_messages WHERE message_id=%s ORDER BY id DESC LIMIT 1",
+                    (message_id,),
+                )
+                row = cur.fetchone()
+                if row:
+                    recipient = row["recipient"]
+                    if not subdate:
+                        subdate = str(row["submitted_at"])
 
-        conn.execute(
-            """
-            INSERT INTO dlr_events (message_id, recipient, delivery_status, error_code, raw_payload, submitted_at, delivered_at)
-            VALUES (?, ?, ?, ?, ?, ?, COALESCE(NULLIF(?, ''), datetime('now')))
-            """,
-            (message_id, recipient, delivery_status, error_code, str(payload), subdate, donedate),
-        )
+            cur.execute(
+                """
+                INSERT INTO dlr_events (message_id, recipient, delivery_status, error_code, raw_payload, submitted_at, delivered_at)
+                VALUES (%s, %s, %s, %s, %s, %s, COALESCE(NULLIF(%s, ''), DATE_FORMAT(UTC_TIMESTAMP(), '%%Y-%%m-%%d %%H:%%i:%%s')))
+                """,
+                (message_id, recipient, delivery_status, error_code, str(payload), subdate, donedate),
+            )
 
     return {
         "message_id": message_id,
@@ -201,21 +204,25 @@ def record_dlr(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _format_utc_to_local(ts: str | None) -> str | None:
+def _format_utc_to_local(ts: Any) -> str | None:
     if not ts:
         return ts
+    if isinstance(ts, datetime):
+        dt = ts.replace(tzinfo=timezone.utc)
+        local_dt = dt.astimezone(timezone(timedelta(minutes=settings.TZ_OFFSET_MINUTES)))
+        return local_dt.strftime("%Y-%m-%d %H:%M:%S")
     try:
-        dt = datetime.strptime(ts.strip(), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+        dt = datetime.strptime(str(ts).strip(), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
         local_dt = dt.astimezone(timezone(timedelta(minutes=settings.TZ_OFFSET_MINUTES)))
         return local_dt.strftime("%Y-%m-%d %H:%M:%S")
     except ValueError:
-        return ts
+        return str(ts)
 
 
-def _format_dlr_timestamp(ts: str | None) -> str | None:
+def _format_dlr_timestamp(ts: Any) -> str | None:
     if not ts:
         return ts
-    raw = ts.strip()
+    raw = str(ts).strip()
     for fmt in ("%y%m%d%H%M%S", "%y%m%d%H%M"):
         try:
             return datetime.strptime(raw, fmt).strftime("%Y-%m-%d %H:%M:%S")
@@ -226,20 +233,22 @@ def _format_dlr_timestamp(ts: str | None) -> str | None:
 
 def list_sms_history(limit: int = 50) -> list[dict[str, Any]]:
     with get_conn() as conn:
-        rows = conn.execute(
-            """
-            SELECT m.*, p.host AS smsc_host, p.port AS smsc_port,
-                   d.delivery_status, d.error_code, d.delivered_at
-            FROM sms_messages m
-            LEFT JOIN providers p ON p.cid = m.cid
-            LEFT JOIN dlr_events d ON d.id = (
-                SELECT id FROM dlr_events WHERE message_id = m.message_id ORDER BY id DESC LIMIT 1
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT m.*, p.host AS smsc_host, p.port AS smsc_port,
+                       d.delivery_status, d.error_code, d.delivered_at
+                FROM sms_messages m
+                LEFT JOIN providers p ON p.cid = m.cid
+                LEFT JOIN dlr_events d ON d.id = (
+                    SELECT id FROM dlr_events WHERE message_id = m.message_id ORDER BY id DESC LIMIT 1
+                )
+                ORDER BY m.id DESC
+                LIMIT %s
+                """,
+                (int(limit),),
             )
-            ORDER BY m.id DESC
-            LIMIT ?
-            """,
-            (limit,),
-        ).fetchall()
+            rows = cur.fetchall()
         results = []
         for r in rows:
             item = dict(r)
@@ -251,5 +260,13 @@ def list_sms_history(limit: int = 50) -> list[dict[str, Any]]:
 
 def list_dlr_events(limit: int = 50) -> list[dict[str, Any]]:
     with get_conn() as conn:
-        rows = conn.execute("SELECT * FROM dlr_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-        return [dict(r) for r in rows]
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM dlr_events ORDER BY id DESC LIMIT %s", (int(limit),))
+            rows = cur.fetchall()
+        results = []
+        for r in rows:
+            item = dict(r)
+            if isinstance(item.get("created_at"), datetime):
+                item["created_at"] = _format_utc_to_local(item["created_at"])
+            results.append(item)
+        return results

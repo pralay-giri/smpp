@@ -33,8 +33,8 @@ services:
     container_name: smpp_test_jasmin
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${JASMIN_JCLI_PORT:-8990}:8990"
-      - "127.0.0.1:${JASMIN_HTTP_PORT:-1401}:1401"
+      - "127.0.0.1:${JASMIN_JCLI_PORT:-18990}:8990"
+      - "127.0.0.1:${JASMIN_HTTP_PORT:-11401}:1401"
     depends_on:
       redis:
         condition: service_healthy
@@ -59,14 +59,53 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  mysql:
+    image: mysql:8.0
+    container_name: smpp_mysql
+    restart: unless-stopped
+    environment:
+      - MYSQL_DATABASE=${MYSQL_DATABASE:-jasmin_smpp}
+      - MYSQL_USER=${MYSQL_USER:-smpp_user}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:-smpp_db_pass}
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:-smpp_root_pass}
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-13306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-smpp_root_pass}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    security_opt:
+      - no-new-privileges:true
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: smpp_phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      - PMA_HOST=mysql
+      - PMA_PORT=3306
+    ports:
+      - "127.0.0.1:${PHPMYADMIN_PORT:-18082}:80"
+    security_opt:
+      - no-new-privileges:true
+
   smpp_ui:
     build: .
     container_name: smpp_test_ui
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${WEB_UI_PORT:-8080}:8080"
+      - "127.0.0.1:${WEB_UI_PORT:-18080}:8080"
     depends_on:
       jasmin:
+        condition: service_healthy
+      mysql:
         condition: service_healthy
     environment:
       - JASMIN_JCLI_HOST=jasmin
@@ -81,12 +120,16 @@ services:
       - WEB_UI_PORT=8080
       - DLR_CALLBACK_HOST=smpp-ui
       - DLR_CALLBACK_PORT=${DLR_CALLBACK_PORT:-8081}
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_DATABASE=${MYSQL_DATABASE:-jasmin_smpp}
+      - MYSQL_USER=${MYSQL_USER:-smpp_user}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:-smpp_db_pass}
     networks:
       default:
         aliases:
           - smpp-ui
     volumes:
-      - ./data:/app/data
       - ./logs/jasmin:/app/logs/jasmin:ro
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/connectors', timeout=3)"]
@@ -101,3 +144,4 @@ volumes:
   redis_data:
   rabbitmq_data:
   jasmin_config:
+  mysql_data:

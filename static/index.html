@@ -172,6 +172,10 @@
       font-size: 0.9rem;
     }
 
+    input[readonly] {
+      opacity: 0.75;
+      cursor: not-allowed;
+    }
     button {
       background: var(--accent);
       color: #020617;
@@ -420,6 +424,7 @@
             <div><label>Password <span id="pwdReqMark">*</span></label><input id="cPass" name="password" type="password"
                 required /></div>
             <div><label>System Type</label><input id="cSystype" name="systype" placeholder="optional" /></div>
+            <div><label>Default Sender ID</label><input id="cSender" name="default_sender_id" placeholder="e.g. BUZTES" /></div>
             <div>
               <label>Bind Mode</label>
               <select id="cBind" name="bind_mode">
@@ -450,6 +455,7 @@
                 <th>Provider</th>
                 <th>SMSC</th>
                 <th>User</th>
+                <th>Sender ID</th>
                 <th>Mode</th>
                 <th>Service</th>
                 <th>Session</th>
@@ -496,9 +502,9 @@
           <div class="grid">
             <div>
               <label>SMPP Connection *</label>
-              <select id="smsCid" required></select>
+              <select id="smsCid" onchange="syncDefaultSender()" required></select>
             </div>
-            <div><label>Sender ID *</label><input id="smsSender" placeholder="MYBRAND" required /></div>
+            <div><label>Sender ID *</label><input id="smsSender" placeholder="Set in Connector" readonly required /></div>
             <div><label>Recipient Mobile *</label><input id="smsTo" placeholder="919876543210" required /></div>
           </div>
           <div style="margin-top: 0.75rem;">
@@ -742,6 +748,7 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
       pwdEl.placeholder = 'Leave blank to keep existing';
       document.getElementById('pwdReqMark').textContent = '(optional)';
       document.getElementById('cSystype').value = c.systype || '';
+      document.getElementById('cSender').value = c.default_sender_id || '';
       const modeMap = { transceiver: 'TRX', transmitter: 'TX', receiver: 'RX' };
       document.getElementById('cBind').value = modeMap[(c.bind_mode || '').toLowerCase()] || 'TRX';
       document.getElementById('cThroughput').value = c.submit_throughput || 10;
@@ -826,7 +833,7 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
       logCid.innerHTML = '<option value="">All Logs</option>';
 
       if (!data.connectors.length) {
-        tbody.innerHTML = '<tr><td colspan="8" style="color: var(--muted);">No connectors configured yet.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" style="color: var(--muted);">No connectors configured yet.</td></tr>';
       }
 
       for (const c of data.connectors) {
@@ -839,6 +846,7 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
             <td>${c.provider_name}</td>
             <td>${c.host}:${c.port}</td>
             <td>${c.username}</td>
+            <td>${escapeHtml(c.default_sender_id || '-')}</td>
             <td>${c.bind_mode}</td>
             <td>${c.service}</td>
             <td><span class="badge ${badge}">${c.session}</span></td>
@@ -857,6 +865,14 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
       }
       if (prevSms) smsCid.value = prevSms;
       if (prevLog) logCid.value = prevLog;
+      syncDefaultSender();
+    }
+
+    function syncDefaultSender() {
+      const cid = document.getElementById('smsCid').value;
+      const c = connectorsCache[cid];
+      const senderEl = document.getElementById('smsSender');
+      senderEl.value = (c && c.default_sender_id) ? c.default_sender_id : '';
     }
 
     async function runTcpTest(btn) {

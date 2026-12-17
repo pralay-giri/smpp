@@ -1,66 +1,106 @@
-"""SQLite storage for provider metadata, SMS test history, and DLR events."""
+"""MySQL storage for provider metadata, SMS history, and DLR events."""
 
-import sqlite3
 from contextlib import contextmanager
 from typing import Iterator
 
+import pymysql
+from pymysql.cursors import DictCursor
+
 from app.config import settings
+
+_SCHEMA_INITIALIZED = False
+
+
+def _connect() -> pymysql.connections.Connection:
+    return pymysql.connect(
+        host=settings.MYSQL_HOST,
+        port=settings.MYSQL_PORT,
+        user=settings.MYSQL_USER,
+        password=settings.MYSQL_PASSWORD,
+        database=settings.MYSQL_DATABASE,
+        charset="utf8mb4",
+        cursorclass=DictCursor,
+        autocommit=False,
+    )
 
 
 def init_db() -> None:
-    settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(settings.DB_PATH) as conn:
-        conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS providers (
-                cid TEXT PRIMARY KEY,
-                provider_name TEXT NOT NULL,
-                host TEXT NOT NULL,
-                port INTEGER NOT NULL,
-                username TEXT NOT NULL,
-                systype TEXT DEFAULT '',
-                bind_mode TEXT NOT NULL DEFAULT 'transceiver',
-                smpp_version TEXT NOT NULL DEFAULT '3.4',
-                submit_throughput INTEGER NOT NULL DEFAULT 10,
-                bind_timeout INTEGER NOT NULL DEFAULT 30,
-                created_at TEXT NOT NULL DEFAULT (datetime('now')),
-                updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-            );
-
-            CREATE TABLE IF NOT EXISTS sms_messages (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                message_id TEXT,
-                cid TEXT NOT NULL,
-                sender_id TEXT NOT NULL,
-                recipient TEXT NOT NULL,
-                content TEXT NOT NULL,
-                submit_status TEXT NOT NULL,
-                submit_response TEXT,
-                submitted_at TEXT NOT NULL DEFAULT (datetime('now'))
-            );
-
-            CREATE TABLE IF NOT EXISTS dlr_events (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                message_id TEXT,
-                recipient TEXT,
-                delivery_status TEXT,
-                error_code TEXT,
-                raw_payload TEXT,
-                submitted_at TEXT,
-                delivered_at TEXT NOT NULL DEFAULT (datetime('now'))
-            );
-            """
-        )
+    global _SCHEMA_INITIALIZED
+    if _SCHEMA_INITIALIZED:
+        return
+    conn = _connect()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS providers (
+                    cid VARCHAR(64) PRIMARY KEY,
+                    provider_name VARCHAR(128) NOT NULL,
+                    host VARCHAR(255) NOT NULL,
+                    port INT NOT NULL,
+                    username VARCHAR(128) NOT NULL,
+                    systype VARCHAR(64) DEFAULT '',
+                    bind_mode VARCHAR(32) NOT NULL DEFAULT 'transceiver',
+                    default_sender_id VARCHAR(32) DEFAULT '',
+                    smpp_version VARCHAR(16) NOT NULL DEFAULT '3.4',
+                    submit_throughput INT NOT NULL DEFAULT 10,
+                    bind_timeout INT NOT NULL DEFAULT 30,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS sms_messages (
+                    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                    message_id VARCHAR(128),
+                    cid VARCHAR(64) NOT NULL,
+                    sender_id VARCHAR(32) NOT NULL,
+                    recipient VARCHAR(32) NOT NULL,
+                    content TEXT NOT NULL,
+                    submit_status VARCHAR(32) NOT NULL,
+                    submit_response TEXT,
+                    submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    INDEX idx_sms_msgid (message_id),
+                    INDEX idx_sms_cid (cid)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS dlr_events (
+                    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                    message_id VARCHAR(128),
+                    recipient VARCHAR(32),
+                    delivery_status VARCHAR(32),
+                    error_code VARCHAR(32),
+                    raw_payload TEXT,
+                    submitted_at VARCHAR(64),
+                    delivered_at VARCHAR(64),
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    INDEX idx_dlr_msgid (message_id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+                """
+            )
+            cur.execute("SHOW COLUMNS FROM providers LIKE 'default_sender_id'")
+            if not cur.fetchone():
+                cur.execute("ALTER TABLE providers ADD COLUMN default_sender_id VARCHAR(32) DEFAULT '' AFTER bind_mode")
         conn.commit()
+        _SCHEMA_INITIALIZED = True
+    finally:
+        conn.close()
 
 
 @contextmanager
-def get_conn() -> Iterator[sqlite3.Connection]:
+def get_conn() -> Iterator[pymysql.connections.Connection]:
     init_db()
-    conn = sqlite3.connect(settings.DB_PATH)
-    conn.row_factory = sqlite3.Row
+    conn = _connect()
     try:
         yield conn
         conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()

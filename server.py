@@ -111,6 +111,7 @@ class SmppUiHandler(BaseHTTPRequestHandler):
                     password=data["password"],
                     bind_mode=data.get("bind_mode", "TRX"),
                     systype=data.get("systype", ""),
+                    default_sender_id=data.get("default_sender_id", ""),
                     submit_throughput=int(data.get("submit_throughput", 10)),
                     bind_timeout=int(data.get("bind_timeout", 30)),
                 )
@@ -177,6 +178,7 @@ class SmppUiHandler(BaseHTTPRequestHandler):
                     password=data.get("password") or None,
                     bind_mode=data.get("bind_mode"),
                     systype=data.get("systype"),
+                    default_sender_id=data.get("default_sender_id"),
                     submit_throughput=data.get("submit_throughput"),
                     bind_timeout=data.get("bind_timeout"),
                 )

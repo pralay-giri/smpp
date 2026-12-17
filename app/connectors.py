@@ -70,6 +70,7 @@ def add_connector(
     password: str,
     bind_mode: str = "TRX",
     systype: str = "",
+    default_sender_id: str = "",
     submit_throughput: int = 10,
     bind_timeout: int = 30,
 ) -> dict[str, Any]:
@@ -110,23 +111,25 @@ def add_connector(
         jcli.persist()
 
     with get_conn() as conn:
-        conn.execute(
-            """
-            INSERT INTO providers (cid, provider_name, host, port, username, systype, bind_mode, smpp_version, submit_throughput, bind_timeout)
-            VALUES (?, ?, ?, ?, ?, ?, ?, '3.4', ?, ?)
-            ON CONFLICT(cid) DO UPDATE SET
-                provider_name=excluded.provider_name,
-                host=excluded.host,
-                port=excluded.port,
-                username=excluded.username,
-                systype=excluded.systype,
-                bind_mode=excluded.bind_mode,
-                submit_throughput=excluded.submit_throughput,
-                bind_timeout=excluded.bind_timeout,
-                updated_at=datetime('now')
-            """,
-            (cid, provider_name, host, port, username, systype.strip(), bind_jasmin, throughput, timeout),
-        )
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO providers (cid, provider_name, host, port, username, systype, bind_mode, default_sender_id, smpp_version, submit_throughput, bind_timeout)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, '3.4', %s, %s)
+                ON DUPLICATE KEY UPDATE
+                    provider_name=VALUES(provider_name),
+                    host=VALUES(host),
+                    port=VALUES(port),
+                    username=VALUES(username),
+                    systype=VALUES(systype),
+                    bind_mode=VALUES(bind_mode),
+                    default_sender_id=VALUES(default_sender_id),
+                    submit_throughput=VALUES(submit_throughput),
+                    bind_timeout=VALUES(bind_timeout),
+                    updated_at=UTC_TIMESTAMP()
+                """,
+                (cid, provider_name, host, port, username, systype.strip(), bind_jasmin, default_sender_id.strip(), throughput, timeout),
+            )
 
     return {"cid": cid, "provider_name": provider_name, "host": host, "port": port, "bind_mode": bind_jasmin}
 
@@ -168,6 +171,8 @@ def update_connector(cid: str, **fields: Any) -> dict[str, Any]:
         db_updates["bind_timeout"] = val
     if "provider_name" in fields and fields["provider_name"]:
         db_updates["provider_name"] = str(fields["provider_name"]).strip()
+    if "default_sender_id" in fields and fields["default_sender_id"] is not None:
+        db_updates["default_sender_id"] = str(fields["default_sender_id"]).strip()
 
     if lines:
         lines.append("ok")
@@ -178,10 +183,11 @@ def update_connector(cid: str, **fields: Any) -> dict[str, Any]:
             jcli.persist()
 
     if db_updates:
-        set_clause = ", ".join(f"{k}=?" for k in db_updates)
+        set_clause = ", ".join(f"{k}=%s" for k in db_updates)
         params = list(db_updates.values()) + [cid]
         with get_conn() as conn:
-            conn.execute(f"UPDATE providers SET {set_clause}, updated_at=datetime('now') WHERE cid=?", params)
+            with conn.cursor() as cur:
+                cur.execute(f"UPDATE providers SET {set_clause}, updated_at=UTC_TIMESTAMP() WHERE cid=%s", params)
 
     return {"cid": cid, "updated": list(db_updates.keys())}
 
@@ -207,7 +213,8 @@ def remove_connector(cid: str) -> str:
         resp = jcli.execute(f"smppccm -r {cid}")
         jcli.persist()
     with get_conn() as conn:
-        conn.execute("DELETE FROM providers WHERE cid=?", (cid,))
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM providers WHERE cid=%s", (cid,))
     return resp
 
 
@@ -232,7 +239,9 @@ def list_connectors() -> list[dict[str, Any]]:
             }
 
     with get_conn() as conn:
-        db_rows = {r["cid"]: dict(r) for r in conn.execute("SELECT * FROM providers").fetchall()}
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM providers")
+            db_rows = {r["cid"]: dict(r) for r in cur.fetchall()}
 
     results: list[dict[str, Any]] = []
     all_cids = sorted(set(jcli_rows.keys()) | set(db_rows.keys()))
@@ -248,6 +257,7 @@ def list_connectors() -> list[dict[str, Any]]:
                 "username": meta.get("username", ""),
                 "systype": meta.get("systype", ""),
                 "bind_mode": meta.get("bind_mode", ""),
+                "default_sender_id": meta.get("default_sender_id", ""),
                 "smpp_version": meta.get("smpp_version", "3.4"),
                 "submit_throughput": meta.get("submit_throughput", ""),
                 "bind_timeout": meta.get("bind_timeout", ""),

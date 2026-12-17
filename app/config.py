@@ -44,8 +44,12 @@ class Settings:
     DLR_CALLBACK_PORT: int = int(os.getenv("DLR_CALLBACK_PORT", "8081"))
     TZ_OFFSET_MINUTES: int = int(os.getenv("TZ_OFFSET_MINUTES", "330"))
 
-    DATA_DIR: Path = BASE_DIR / "data"
-    DB_PATH: Path = DATA_DIR / "smpp_test.db"
+    MYSQL_HOST: str = os.getenv("MYSQL_HOST", "127.0.0.1")
+    MYSQL_PORT: int = int(os.getenv("MYSQL_PORT", "3306"))
+    MYSQL_DATABASE: str = os.getenv("MYSQL_DATABASE", "jasmin_smpp")
+    MYSQL_USER: str = os.getenv("MYSQL_USER", "smpp_user")
+    MYSQL_PASSWORD: str = os.getenv("MYSQL_PASSWORD", "smpp_db_pass")
+
     JASMIN_LOG_DIR: Path = BASE_DIR / "logs" / "jasmin"
 
 
