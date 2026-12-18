@@ -18,6 +18,70 @@
       --err: #ef4444;
       --warn: #f59e0b;
     }
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --panel: #ffffff;
+      --panel-alt: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --ok: #16a34a;
+      --err: #dc2626;
+      --warn: #d97706;
+    }
+    [data-theme="light"] .alert-box.ok { background: #dcfce7; color: #14532d; }
+    [data-theme="light"] .alert-box.err { background: #fee2e2; color: #7f1d1d; }
+    [data-theme="light"] .alert-box.info { background: #e0f2fe; color: #0c4a6e; }
+    [data-theme="light"] .tab-count { background: #e2e8f0; color: #0f172a; }
+    [data-theme="light"] .tab-btn { color: var(--muted); background: transparent; }
+    [data-theme="light"] .tab-btn:hover { color: var(--text); background: rgba(2, 132, 199, 0.06); }
+    [data-theme="light"] .tab-btn.active { color: var(--accent); background: rgba(2, 132, 199, 0.08); }
+    [data-theme="light"] button.secondary { background: #e2e8f0; color: #0f172a; }
+    [data-theme="light"] button:not(.tab-btn):not(.secondary):not(.danger):not(.ok):not(.alert-close) { color: #ffffff; }
+    .theme-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      cursor: pointer;
+      user-select: none;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin: 0;
+    }
+    .theme-switch input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .theme-slider {
+      position: relative;
+      width: 42px;
+      height: 22px;
+      background: #334155;
+      border-radius: 999px;
+      transition: background 0.2s;
+      border: 1px solid var(--border);
+    }
+    .theme-slider::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      transition: transform 0.2s;
+    }
+    .theme-switch input:checked + .theme-slider {
+      background: #cbd5e1;
+    }
+    .theme-switch input:checked + .theme-slider::after {
+      transform: translateX(20px);
+      background: #0284c7;
+    }
 
     * {
       box-sizing: border-box;
@@ -455,6 +519,11 @@
   <header>
     <h1>Jasmin SMS Gateway &mdash; Local SMPP Testing Console</h1>
     <div class="header-actions">
+      <label class="theme-switch" title="Toggle Dark / Light Theme">
+        <span id="themeLabel">Dark</span>
+        <input id="themeToggleInput" type="checkbox" onchange="toggleTheme()" />
+        <span class="theme-slider"></span>
+      </label>
       <button id="refreshAllBtn" class="secondary" onclick="refreshAll(this)">Refresh All</button>
     </div>
   </header>
@@ -596,11 +665,11 @@
         <div class="row-actions" style="margin-bottom: 0.75rem;">
           <div>
             <label style="margin-bottom: 0.15rem;">From Date</label>
-            <input id="smsFrom" type="date" style="width: auto;" onchange="loadSmsHistory(1)" />
+            <input id="smsDateFrom" type="date" style="width: auto;" onchange="loadSmsHistory(1)" />
           </div>
           <div>
             <label style="margin-bottom: 0.15rem;">To Date</label>
-            <input id="smsTo" type="date" style="width: auto;" onchange="loadSmsHistory(1)" />
+            <input id="smsDateTo" type="date" style="width: auto;" onchange="loadSmsHistory(1)" />
           </div>
           <div style="align-self: flex-end;">
             <button type="button" class="secondary" onclick="loadSmsHistory(1, this)">Filter</button>
@@ -826,6 +895,22 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
     let smsPerPage = 15;
     let pduPage = 1;
     let pduPerPage = 15;
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('smpp_theme', theme);
+      const input = document.getElementById('themeToggleInput');
+      const label = document.getElementById('themeLabel');
+      if (input) input.checked = theme === 'light';
+      if (label) label.textContent = theme === 'light' ? 'Light' : 'Dark';
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme') || 'dark';
+      applyTheme(current === 'dark' ? 'light' : 'dark');
+    }
+
+    applyTheme(localStorage.getItem('smpp_theme') || 'dark');
 
     function showAlert(message, type = 'info') {
       const box = document.getElementById('alertBox');
@@ -1167,16 +1252,16 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
       const lastDay = String(new Date(y, now.getMonth() + 1, 0).getDate()).padStart(2, '0');
       const firstDate = `${y}-${m}-01`;
       const lastDate = `${y}-${m}-${lastDay}`;
-      ['smsFrom', 'pduFrom'].forEach(id => { document.getElementById(id).value = firstDate; });
-      ['smsTo', 'pduTo'].forEach(id => { document.getElementById(id).value = lastDate; });
+      ['smsDateFrom', 'pduFrom'].forEach(id => { document.getElementById(id).value = firstDate; });
+      ['smsDateTo', 'pduTo'].forEach(id => { document.getElementById(id).value = lastDate; });
     }
     initDefaultMonthDates();
 
     async function loadSmsHistory(page = smsPage, btn = null) {
       smsPage = page;
       await withButtonLoading(btn, 'Filtering...', async () => {
-        const from = document.getElementById('smsFrom').value;
-        const to = document.getElementById('smsTo').value;
+        const from = document.getElementById('smsDateFrom').value;
+        const to = document.getElementById('smsDateTo').value;
         const data = await api(`/api/sms/history?page=${smsPage}&per_page=${smsPerPage}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
         const total = data.pagination ? data.pagination.total : data.messages.length;
         document.getElementById('smsCount').textContent = total;
