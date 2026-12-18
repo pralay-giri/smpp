@@ -4,6 +4,7 @@ import ipaddress
 import re
 from typing import Any
 
+from app.crypto import decrypt_secret, encrypt_secret
 from app.db import get_conn
 from app.jcli_client import JcliClient
 
@@ -110,12 +111,13 @@ def add_connector(
             raise RuntimeError(f"Failed to add connector [{cid}]: {resp}")
         jcli.persist()
 
+    enc_pwd = encrypt_secret(password)
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                INSERT INTO providers (cid, provider_name, host, port, username, systype, bind_mode, default_sender_id, smpp_version, submit_throughput, bind_timeout)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, '3.4', %s, %s)
+                INSERT INTO providers (cid, provider_name, host, port, username, systype, bind_mode, default_sender_id, password_enc, smpp_version, submit_throughput, bind_timeout)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, '3.4', %s, %s)
                 ON DUPLICATE KEY UPDATE
                     provider_name=VALUES(provider_name),
                     host=VALUES(host),
@@ -124,11 +126,12 @@ def add_connector(
                     systype=VALUES(systype),
                     bind_mode=VALUES(bind_mode),
                     default_sender_id=VALUES(default_sender_id),
+                    password_enc=VALUES(password_enc),
                     submit_throughput=VALUES(submit_throughput),
                     bind_timeout=VALUES(bind_timeout),
                     updated_at=UTC_TIMESTAMP()
                 """,
-                (cid, provider_name, host, port, username, systype.strip(), bind_jasmin, default_sender_id.strip(), throughput, timeout),
+                (cid, provider_name, host, port, username, systype.strip(), bind_jasmin, default_sender_id.strip(), enc_pwd, throughput, timeout),
             )
 
     return {"cid": cid, "provider_name": provider_name, "host": host, "port": port, "bind_mode": bind_jasmin}
@@ -153,6 +156,7 @@ def update_connector(cid: str, **fields: Any) -> dict[str, Any]:
         db_updates["username"] = val
     if "password" in fields and fields["password"]:
         lines.append(f"password {fields['password']}")
+        db_updates["password_enc"] = encrypt_secret(fields["password"])
     if "bind_mode" in fields and fields["bind_mode"]:
         val = normalize_bind_mode(fields["bind_mode"])
         lines.append(f"bind {val}")
@@ -174,14 +178,6 @@ def update_connector(cid: str, **fields: Any) -> dict[str, Any]:
     if "default_sender_id" in fields and fields["default_sender_id"] is not None:
         db_updates["default_sender_id"] = str(fields["default_sender_id"]).strip()
 
-    if lines:
-        lines.append("ok")
-        with JcliClient() as jcli:
-            resp = jcli.execute_interactive(f"smppccm -u {cid}", lines)
-            if "Successfully updated" not in resp:
-                raise RuntimeError(f"Failed to update connector [{cid}]: {resp}")
-            jcli.persist()
-
     if db_updates:
         set_clause = ", ".join(f"{k}=%s" for k in db_updates)
         params = list(db_updates.values()) + [cid]
@@ -189,11 +185,69 @@ def update_connector(cid: str, **fields: Any) -> dict[str, Any]:
             with conn.cursor() as cur:
                 cur.execute(f"UPDATE providers SET {set_clause}, updated_at=UTC_TIMESTAMP() WHERE cid=%s", params)
 
+    if lines:
+        lines.append("ok")
+        with JcliClient() as jcli:
+            resp = jcli.execute_interactive(f"smppccm -u {cid}", lines)
+            if "Unknown connector" in resp:
+                ensure_connector_in_jasmin(cid)
+                return {"cid": cid, "updated": list(db_updates.keys()), "restored": True}
+            if "Successfully updated" not in resp:
+                raise RuntimeError(f"Failed to update connector [{cid}]: {resp}")
+            jcli.persist()
+
     return {"cid": cid, "updated": list(db_updates.keys())}
+
+
+def ensure_connector_in_jasmin(cid: str) -> bool:
+    """If connector exists in MySQL but is missing in Jasmin, re-create it automatically."""
+    cid = validate_cid(cid)
+    with JcliClient() as jcli:
+        raw = jcli.execute("smppccm -l")
+        if f"#{cid} " in raw or f"#{cid}\t" in raw or f"#{cid}\n" in raw:
+            return False
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM providers WHERE cid=%s", (cid,))
+            row = cur.fetchone()
+    if not row:
+        raise ValueError(f"Connector [{cid}] not found in MySQL or Jasmin.")
+
+    password = decrypt_secret(row.get("password_enc") or "")
+    if not password:
+        raise RuntimeError(
+            f"Connector [{cid}] is missing in Jasmin and has no saved password yet. Click Edit and save its password once."
+        )
+
+    lines = [
+        f"cid {cid}",
+        f"host {row['host']}",
+        f"port {row['port']}",
+        f"username {row['username']}",
+        f"password {password}",
+        f"bind {row['bind_mode'] or 'transceiver'}",
+        f"submit_throughput {row['submit_throughput'] or 10}",
+        f"bind_to {row['bind_timeout'] or 30}",
+        "con_fail_retry no",
+        "con_loss_retry no",
+        "loglevel 10",
+    ]
+    if row.get("systype"):
+        lines.append(f"systype {row['systype']}")
+    lines.append("ok")
+
+    with JcliClient() as jcli:
+        resp = jcli.execute_interactive("smppccm -a", lines)
+        if "Successfully added connector" not in resp:
+            raise RuntimeError(f"Failed to restore connector [{cid}] in Jasmin: {resp}")
+        jcli.persist()
+    return True
 
 
 def start_connector(cid: str) -> str:
     cid = validate_cid(cid)
+    ensure_connector_in_jasmin(cid)
     with JcliClient() as jcli:
         resp = jcli.execute(f"smppccm -1 {cid}")
     return resp

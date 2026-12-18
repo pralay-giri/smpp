@@ -9,6 +9,7 @@ from typing import Any
 
 from app.config import settings
 from app.connectors import list_connectors, start_connector, stop_connector, validate_cid, validate_host, validate_port
+from app.pdu_logger import record_pdu_event
 
 # SMPP v3.4 command IDs
 CMD_BIND_RECEIVER = 0x00000001
@@ -148,6 +149,15 @@ def test_smpp_bind_direct(
         raise ValueError(f"Unsupported bind mode: {bind_mode}")
 
     pdu = _build_bind_pdu(cmd_id, 1, username, password, systype)
+    bind_name = f"bind_{bind_mode.strip().lower()}"
+    record_pdu_event(
+        cid=f"direct:{host}:{port}",
+        direction="OUTGOING",
+        command=bind_name,
+        sequence_number="1",
+        command_status="ESME_ROK",
+        payload={"host": host, "port": port, "system_id": username, "password": "********", "bind_mode": bind_mode.upper(), "system_type": systype},
+    )
     try:
         with socket.create_connection((host, port), timeout=timeout) as sock:
             sock.settimeout(timeout)
@@ -171,11 +181,27 @@ def test_smpp_bind_direct(
             code_name, code_desc = SMPP_STATUS_CODES.get(
                 cmd_status, (f"0x{cmd_status:08X}", "Provider-specific SMPP error")
             )
+            record_pdu_event(
+                cid=f"direct:{host}:{port}",
+                direction="INCOMING",
+                command=f"{bind_name}_resp",
+                sequence_number=str(_seq),
+                command_status=code_name,
+                payload={"host": host, "port": port, "system_id": smsc_id, "status_hex": f"0x{cmd_status:08X}", "description": code_desc},
+            )
             if cmd_status == 0:
                 # Send polite unbind
                 unbind_pdu = struct.pack(">IIII", 16, CMD_UNBIND, 0, 2)
                 try:
                     sock.sendall(unbind_pdu)
+                    record_pdu_event(
+                        cid=f"direct:{host}:{port}",
+                        direction="OUTGOING",
+                        command="unbind",
+                        sequence_number="2",
+                        command_status="ESME_ROK",
+                        payload={"host": host, "port": port},
+                    )
                 except OSError:
                     pass
                 return {

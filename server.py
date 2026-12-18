@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from app import connectors, smpp_tester, sms_service
+from app import connectors, pdu_logger, smpp_tester, sms_service
 from app.config import settings
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -80,6 +80,13 @@ class SmppUiHandler(BaseHTTPRequestHandler):
                 lines_count = int(qs.get("lines", ["100"])[0])
                 lines = smpp_tester.read_connector_logs(cid, lines=lines_count)
                 self._send_json({"lines": lines, "categorized": smpp_tester.categorize_logs(lines)})
+                return
+
+            if path == "/api/pdu-logs":
+                cid = qs.get("cid", [None])[0] or None
+                command = qs.get("command", [None])[0] or None
+                limit = int(qs.get("limit", ["100"])[0])
+                self._send_json({"pdus": pdu_logger.list_pdu_logs(cid=cid, command=command, limit=limit)})
                 return
 
             self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
