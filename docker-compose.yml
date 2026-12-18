@@ -32,9 +32,6 @@ services:
     image: jookies/jasmin:latest
     container_name: smpp_test_jasmin
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:${JASMIN_JCLI_PORT:-18990}:8990"
-      - "127.0.0.1:${JASMIN_HTTP_PORT:-11401}:1401"
     depends_on:
       redis:
         condition: service_healthy
@@ -97,17 +94,24 @@ services:
       - no-new-privileges:true
 
   smpp_ui:
-    build: .
-    container_name: smpp_test_ui
+    build: ./laravel-ui
+    container_name: smpp_laravel_ui
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${WEB_UI_PORT:-18080}:8080"
+      - "127.0.0.1:${WEB_UI_PORT:-18080}:80"
     depends_on:
       jasmin:
         condition: service_healthy
       mysql:
         condition: service_healthy
     environment:
+      - APP_TIMEZONE=Asia/Kolkata
+      - DB_CONNECTION=mysql
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_DATABASE=${MYSQL_DATABASE:-jasmin_smpp}
+      - DB_USERNAME=${MYSQL_USER:-smpp_user}
+      - DB_PASSWORD=${MYSQL_PASSWORD:-smpp_db_pass}
       - JASMIN_JCLI_HOST=jasmin
       - JASMIN_JCLI_PORT=8990
       - JASMIN_JCLI_USER=${JASMIN_JCLI_USER:-jcliadmin}
@@ -116,29 +120,69 @@ services:
       - JASMIN_HTTP_PORT=1401
       - JASMIN_API_USER=${JASMIN_API_USER:-smpp_tester}
       - JASMIN_API_PASSWORD=${JASMIN_API_PASSWORD:-smpp_tester_pwd}
-      - WEB_UI_HOST=0.0.0.0
-      - WEB_UI_PORT=8080
       - DLR_CALLBACK_HOST=smpp-ui
-      - DLR_CALLBACK_PORT=${DLR_CALLBACK_PORT:-8081}
-      - MYSQL_HOST=mysql
-      - MYSQL_PORT=3306
-      - MYSQL_DATABASE=${MYSQL_DATABASE:-jasmin_smpp}
-      - MYSQL_USER=${MYSQL_USER:-smpp_user}
-      - MYSQL_PASSWORD=${MYSQL_PASSWORD:-smpp_db_pass}
+      - DLR_CALLBACK_PORT=80
+      - JASMIN_LOG_DIR=/app/logs/jasmin
+      - TZ_OFFSET_MINUTES=330
     networks:
       default:
         aliases:
           - smpp-ui
     volumes:
+      - ./laravel-ui:/var/www/html
       - ./logs/jasmin:/app/logs/jasmin:ro
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/connectors', timeout=3)"]
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/up') === false ? 1 : 0);"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 5s
     security_opt:
       - no-new-privileges:true
+
+#  smpp_ui:
+#    build: ./python-ui
+#    container_name: smpp_test_ui
+#    restart: unless-stopped
+#    ports:
+#      - "127.0.0.1:${WEB_UI_PORT:-18080}:8080"
+#    depends_on:
+#      jasmin:
+#        condition: service_healthy
+#      mysql:
+#        condition: service_healthy
+#    environment:
+#      - JASMIN_JCLI_HOST=jasmin
+#      - JASMIN_JCLI_PORT=8990
+#      - JASMIN_JCLI_USER=${JASMIN_JCLI_USER:-jcliadmin}
+#      - JASMIN_JCLI_PASSWORD=${JASMIN_JCLI_PASSWORD:-jclipwd}
+#      - JASMIN_HTTP_HOST=jasmin
+#      - JASMIN_HTTP_PORT=1401
+#      - JASMIN_API_USER=${JASMIN_API_USER:-smpp_tester}
+#      - JASMIN_API_PASSWORD=${JASMIN_API_PASSWORD:-smpp_tester_pwd}
+#      - WEB_UI_HOST=0.0.0.0
+#      - WEB_UI_PORT=8080
+#      - DLR_CALLBACK_HOST=smpp-ui
+#      - DLR_CALLBACK_PORT=${DLR_CALLBACK_PORT:-8081}
+#      - MYSQL_HOST=mysql
+#      - MYSQL_PORT=3306
+#      - MYSQL_DATABASE=${MYSQL_DATABASE:-jasmin_smpp}
+#      - MYSQL_USER=${MYSQL_USER:-smpp_user}
+#      - MYSQL_PASSWORD=${MYSQL_PASSWORD:-smpp_db_pass}
+#    networks:
+#      default:
+#        aliases:
+#          - smpp-ui
+#    volumes:
+#      - ./logs/jasmin:/app/logs/jasmin:ro
+#    healthcheck:
+#      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/connectors', timeout=3)"]
+#      interval: 10s
+#      timeout: 5s
+#      retries: 5
+#      start_period: 5s
+#    security_opt:
+#      - no-new-privileges:true
 
 volumes:
   redis_data:

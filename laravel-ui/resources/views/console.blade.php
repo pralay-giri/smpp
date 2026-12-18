@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jasmin SMPP Testing Console</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #020617;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --err: #ef4444;
+      --warn: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      max-width: 100%;
+      overflow-x: hidden;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--panel-alt);
+      border-bottom: 1px solid var(--border);
+      padding: 0.9rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      color: var(--accent);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .tabs-bar {
+      background: var(--panel-alt);
+      border-bottom: 1px solid var(--border);
+      padding: 0 1.25rem;
+      display: flex;
+      gap: 0.25rem;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 0.75rem 1rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .tab-count {
+      display: inline-block;
+      margin-left: 0.35rem;
+      padding: 0.05rem 0.4rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      background: #334155;
+      color: var(--text);
+    }
+
+    main {
+      width: 100%;
+      max-width: 1200px;
+      margin: 1.25rem auto;
+      padding: 0 1rem 2rem;
+    }
+
+    .tab-panel {
+      display: none;
+      gap: 1.25rem;
+      flex-direction: column;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.15rem;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .card h2 {
+      margin: 0 0 0.9rem;
+      font-size: 1rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+
+    .card h3 {
+      margin: 1.25rem 0 0.5rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .grid>div {
+      min-width: 0;
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 0.25rem;
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      max-width: 100%;
+      padding: 0.5rem 0.65rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+
+    input[readonly] {
+      opacity: 0.75;
+      cursor: not-allowed;
+    }
+
+    button {
+      background: var(--accent);
+      color: #020617;
+      border: none;
+      border-radius: 6px;
+      padding: 0.5rem 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    button.secondary {
+      background: #334155;
+      color: var(--text);
+    }
+
+    button.danger {
+      background: var(--err);
+      color: #fff;
+    }
+
+    button.ok {
+      background: var(--ok);
+      color: #020617;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .alert-box {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      z-index: 1000;
+      max-width: 420px;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 0.88rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .alert-box.show {
+      display: flex;
+    }
+
+    .alert-box.ok {
+      border-color: var(--ok);
+      background: #0f291e;
+      color: #bbf7d0;
+    }
+
+    .alert-box.err {
+      border-color: var(--err);
+      background: #2c1215;
+      color: #fecaca;
+    }
+
+    .alert-box.info {
+      border-color: var(--accent);
+      background: #0c2336;
+      color: #bae6fd;
+    }
+
+    .alert-close {
+      background: transparent;
+      color: inherit;
+      padding: 0 0.35rem;
+      font-size: 1rem;
+      line-height: 1;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: -2px;
+      margin-right: 0.35rem;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      min-width: 680px;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 0.55rem 0.5rem;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.45rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .badge-ok {
+      background: rgba(34, 197, 94, 0.2);
+      color: var(--ok);
+    }
+
+    .badge-err {
+      background: rgba(239, 68, 68, 0.2);
+      color: var(--err);
+    }
+
+    .badge-warn {
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--warn);
+    }
+
+    pre {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.75rem;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      max-height: 360px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    @media (max-width: 640px) {
+      header {
+        padding: 0.75rem 1rem;
+      }
+
+      header h1 {
+        font-size: 0.98rem;
+      }
+
+      .tabs-bar {
+        padding: 0 0.5rem;
+      }
+
+      .tab-btn {
+        padding: 0.65rem 0.75rem;
+        font-size: 0.82rem;
+      }
+
+      main {
+        padding: 0 0.65rem 1.5rem;
+        margin-top: 0.9rem;
+      }
+
+      .card {
+        padding: 0.9rem;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <style>
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      z-index: 1100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 100%;
+      max-width: 720px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      padding: 1rem 1.25rem;
+      gap: 0.75rem;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+    .modal-head h3 { margin: 0; font-size: 1rem; color: var(--accent); }
+  </style>
+</head>
+
+<body>
+  <div id="alertBox" class="alert-box" role="alert">
+    <span id="alertText"></span>
+    <button class="alert-close" onclick="hideAlert()" aria-label="Close">&times;</button>
+  </div>
+
+  <div id="pduModal" class="modal-backdrop" onclick="if (event.target === this) closePduModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="pduModalTitle">SMPP Payload Details</h3>
+        <div class="row-actions">
+          <button class="secondary" onclick="copyModalPdu()">Copy JSON</button>
+          <button class="danger" onclick="closePduModal()">Close</button>
+        </div>
+      </div>
+      <pre id="pduModalBody" style="margin: 0; max-height: 65vh;"></pre>
+    </div>
+  </div>
+
+  <header>
+    <h1>Jasmin SMS Gateway &mdash; Local SMPP Testing Console</h1>
+    <div class="header-actions">
+      <button id="refreshAllBtn" class="secondary" onclick="refreshAll(this)">Refresh All</button>
+    </div>
+  </header>
+
+  <nav class="tabs-bar" role="tablist" aria-label="SMPP Testing Sections">
+    <button class="tab-btn active" data-tab="connectors" onclick="switchTab('connectors')">
+      Connectors <span class="tab-count" id="connectorsCount">0</span>
+    </button>
+    <button class="tab-btn" data-tab="test" onclick="switchTab('test')">
+      Connection &amp; Bind Test
+    </button>
+    <button class="tab-btn" data-tab="sms" onclick="switchTab('sms')">
+      Send SMS &amp; DLR <span class="tab-count" id="smsCount">0</span>
+    </button>
+    <button class="tab-btn" data-tab="logs" onclick="switchTab('logs')">
+      Connection Logs
+    </button>
+    <button class="tab-btn" data-tab="pdus" onclick="switchTab('pdus')">
+      SMPP Payloads <span class="tab-count" id="pduCount">0</span>
+    </button>
+    <button class="tab-btn" data-tab="docs" onclick="switchTab('docs')">
+      Docs &amp; Guide
+    </button>
+  </nav>
+
+  <main>
+    <!-- Tab 1: Connectors -->
+    <section id="tab-connectors" class="tab-panel active">
+      <div class="card">
+        <h2 id="connectorFormTitle">Configure Third-Party SMPP Connector (smppccm)</h2>
+        <form id="connectorForm" onsubmit="saveConnector(event)">
+          <div class="grid">
+            <div><label>Connection ID *</label><input id="cCid" name="cid" placeholder="airtel_prod" required /></div>
+            <div><label>Provider Name *</label><input id="cProvider" name="provider_name" placeholder="Airtel"
+                required /></div>
+            <div><label>SMSC Host / IP *</label><input id="cHost" name="host" placeholder="smpp.provider.com"
+                required /></div>
+            <div><label>SMSC Port *</label><input id="cPort" name="port" type="number" value="2002" required /></div>
+            <div><label>System ID / Username *</label><input id="cUser" name="username" required /></div>
+            <div><label>Password <span id="pwdReqMark">*</span></label><input id="cPass" name="password" type="password"
+                required /></div>
+            <div><label>System Type</label><input id="cSystype" name="systype" placeholder="optional" /></div>
+            <div><label>Default Sender ID</label><input id="cSender" name="default_sender_id"
+                placeholder="e.g. BUZTES" /></div>
+            <div>
+              <label>Bind Mode</label>
+              <select id="cBind" name="bind_mode">
+                <option value="TRX">TRX (Transceiver)</option>
+                <option value="TX">TX (Transmitter)</option>
+                <option value="RX">RX (Receiver)</option>
+              </select>
+            </div>
+            <div><label>Submit Throughput</label><input id="cThroughput" name="submit_throughput" type="number"
+                value="10" /></div>
+            <div><label>Timeout (sec)</label><input id="cTimeout" name="bind_timeout" type="number" value="30" /></div>
+          </div>
+          <div class="row-actions" style="margin-top: 0.9rem;">
+            <button id="saveConnectorBtn" type="submit">Save Connector</button>
+            <button id="cancelEditBtn" type="button" class="secondary" style="display: none;"
+              onclick="cancelEdit()">Cancel Edit</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Configured SMPP Connectors</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>CID</th>
+                <th>Provider</th>
+                <th>SMSC</th>
+                <th>User</th>
+                <th>Sender ID</th>
+                <th>Mode</th>
+                <th>Service</th>
+                <th>Session</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="connectorsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: TCP & SMPP Bind Test -->
+    <section id="tab-test" class="tab-panel">
+      <div class="card">
+        <h2>TCP Connectivity &amp; SMPP Bind Test</h2>
+        <div class="grid">
+          <div><label>Host / IP</label><input id="testHost" placeholder="smpp.provider.com" /></div>
+          <div><label>Port</label><input id="testPort" type="number" value="2775" /></div>
+          <div><label>Username (for Direct Bind)</label><input id="testUser" /></div>
+          <div><label>Password (for Direct Bind)</label><input id="testPass" type="password" /></div>
+          <div>
+            <label>Bind Mode</label>
+            <select id="testBind">
+              <option value="TRX">TRX</option>
+              <option value="TX">TX</option>
+              <option value="RX">RX</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-actions" style="margin-top: 0.9rem;">
+          <button onclick="runTcpTest(this)">Test TCP Connectivity</button>
+          <button class="ok" onclick="runDirectBindTest(this)">Test SMPP Bind (Direct)</button>
+        </div>
+        <pre id="testOutput">Run a TCP or SMPP Bind test to inspect results...</pre>
+      </div>
+    </section>
+
+    <!-- Tab 3: Send SMS & DLR Monitor -->
+    <section id="tab-sms" class="tab-panel">
+      <div class="card">
+        <h2>Send Test SMS &amp; Monitor Delivery Receipts (DLR)</h2>
+        <form onsubmit="sendSms(event)">
+          <div class="grid">
+            <div>
+              <label>SMPP Connection *</label>
+              <select id="smsCid" onchange="syncDefaultSender()" required></select>
+            </div>
+            <div><label>Sender ID *</label><input id="smsSender" placeholder="Set in Connector" readonly required />
+            </div>
+            <div><label>Recipient Mobile *</label><input id="smsTo" placeholder="919876543210" required /></div>
+          </div>
+          <div style="margin-top: 0.75rem;">
+            <label>Message Content *</label>
+            <textarea id="smsContent" rows="2" placeholder="Test SMS from Jasmin" required></textarea>
+          </div>
+          <div style="margin-top: 0.75rem;">
+            <button id="sendSmsBtn" type="submit">Send Test SMS</button>
+          </div>
+        </form>
+        <pre id="smsOutput" style="margin-top: 0.75rem;">No SMS sent in this session yet.</pre>
+
+        <h3>SMS &amp; DLR History</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Message ID</th>
+                <th>CID</th>
+                <th>SMSC</th>
+                <th>Sender</th>
+                <th>Recipient</th>
+                <th>Message</th>
+                <th>Submit</th>
+                <th>DLR Status</th>
+                <th>Err</th>
+                <th>Submitted (IST)</th>
+                <th>Delivered (IST)</th>
+              </tr>
+            </thead>
+            <tbody id="smsHistoryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Connection Logs -->
+    <section id="tab-logs" class="tab-panel">
+      <div class="card">
+        <h2>Connection &amp; Error Logs (Credentials Redacted)</h2>
+        <div class="row-actions">
+          <select id="logCid" style="max-width: 220px;" onchange="loadLogs()">
+            <option value="">All Logs</option>
+          </select>
+          <select id="logCat" style="max-width: 220px;" onchange="renderLogs()">
+            <option value="all">All Lines</option>
+            <option value="tcp_errors">TCP Errors</option>
+            <option value="auth_bind_failures">Auth / Bind Failures</option>
+            <option value="disconnects">Disconnects</option>
+            <option value="submit_errors">Submit Errors</option>
+            <option value="dlr_events">DLR Events</option>
+          </select>
+          <button class="secondary" onclick="loadLogs(this)">Reload Logs</button>
+        </div>
+        <pre id="logsOutput" style="margin-top: 0.75rem;"></pre>
+      </div>
+    </section>
+
+    <!-- Tab: SMPP Payloads (JSON) -->
+    <section id="tab-pdus" class="tab-panel">
+      <div class="card">
+        <h2>SMPP Payloads &amp; Responses (Stored as JSON in MySQL <code>smpp_pdu_logs</code>)</h2>
+        <div class="row-actions">
+          <select id="pduCid" style="max-width: 220px;" onchange="loadPduLogs()">
+            <option value="">All Connectors</option>
+          </select>
+          <select id="pduCmd" style="max-width: 220px;" onchange="loadPduLogs()">
+            <option value="">All Commands</option>
+            <option value="bind">bind / bind_resp</option>
+            <option value="unbind">unbind / unbind_resp</option>
+            <option value="submit_sm">submit_sm / submit_sm_resp</option>
+            <option value="deliver_sm">deliver_sm / deliver_sm_resp</option>
+          </select>
+          <button class="secondary" onclick="loadPduLogs(this)">Reload Payloads</button>
+        </div>
+        <div class="table-wrap" style="margin-top: 0.75rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>Time (IST)</th>
+                <th>CID</th>
+                <th>Direction</th>
+                <th>Command</th>
+                <th>Seq</th>
+                <th>Status</th>
+                <th>Payload (JSON)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="pduLogsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 5: Documentation & Guide -->
+    <section id="tab-docs" class="tab-panel">
+      <div class="card">
+        <h2>Architecture &amp; How It Works</h2>
+        <pre>Browser (http://127.0.0.1:8080)
+   |
+   v
+smpp_ui (Python Web UI + DLR Webhook on :8081)
+   |  JCLI (jasmin:8990) &amp; HTTP API (jasmin:1401)
+   v
+Jasmin SMS Gateway (Redis + RabbitMQ)
+   |  SMPP v3.4 Client Bind (TRX / TX / RX)
+   v
+Third-Party SMSC (Provider IP:Port)</pre>
+        <p style="color: var(--muted); font-size: 0.88rem; margin-bottom: 0;">
+          Jasmin operates strictly as an <strong>SMPP Client</strong> connecting outbound to your SMS provider.
+          Provider credentials are stored in Jasmin's persistent volume (<code>jasmin_config</code>) and non-sensitive
+          metadata/DLR history in <code>data/smpp_test.db</code>. Passwords are never logged or exposed in the UI.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>Step-by-Step Testing Workflow</h2>
+        <ol style="padding-left: 1.25rem; margin: 0; font-size: 0.9rem; display: grid; gap: 0.5rem;">
+          <li><strong>Add Connector (Connectors tab):</strong> Enter Connection ID, Provider Name, SMSC Host/IP, Port,
+            System ID/Username, Password, and Bind Mode (<code>TRX</code>, <code>TX</code>, or <code>RX</code>), then
+            click <strong>Save Connector</strong>.</li>
+          <li><strong>Test TCP &amp; Bind (Connection &amp; Bind Test tab):</strong> Click <strong>Test Bind</strong> on
+            a saved connector, or test ad-hoc credentials directly using <strong>Test TCP Connectivity</strong> and
+            <strong>Test SMPP Bind (Direct)</strong>. Wait for <code>BOUND_TRX</code> (or
+            <code>BOUND_TX</code>/<code>BOUND_RX</code>).
+          </li>
+          <li><strong>Send Test SMS &amp; Check DLR (Send SMS &amp; DLR tab):</strong> Select the bound connector, enter
+            your approved Sender ID, Recipient Mobile, and message, then click <strong>Send Test SMS</strong>. Click
+            <strong>Refresh All</strong> to see the carrier DLR status.
+          </li>
+          <li><strong>Inspect Logs (Connection Logs tab):</strong> Filter redacted Jasmin logs by connector and error
+            category (TCP errors, Auth/Bind failures, Disconnects, Submit errors, DLR events).</li>
+        </ol>
+      </div>
+
+      <div class="card">
+        <h2>Common Status &amp; Error Reference</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code / Status</th>
+                <th>Layer</th>
+                <th>Meaning &amp; Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="badge badge-ok">BOUND_TRX</span></td>
+                <td>SMPP</td>
+                <td>Connected and authenticated in Transceiver mode (ready to send &amp; receive DLRs).</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-ok">ESME_ROK</span></td>
+                <td>SMPP</td>
+                <td>Bind or <code>submit_sm</code> accepted by the provider SMSC.</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-err">Errno 111 (Connection refused)</span></td>
+                <td>TCP</td>
+                <td>Port is closed or your public IP is not whitelisted on the provider's firewall.</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-err">TCP timed out</span></td>
+                <td>TCP</td>
+                <td>Firewall is dropping packets or host/port is unreachable.</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-err">ESME_RINVPASWD / RINVSYSID</span></td>
+                <td>SMPP</td>
+                <td>TCP succeeded, but System ID (username) or Password is incorrect.</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-warn">ESME_RBINDFAIL</span></td>
+                <td>SMPP</td>
+                <td>Bind rejected (e.g., max concurrent binds exceeded, account inactive, or IP restriction).</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-ok">DELIVRD (err: 000)</span></td>
+                <td>DLR</td>
+                <td>Message delivered to the recipient handset.</td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-err">REJECTD / UNDELIV</span></td>
+                <td>DLR</td>
+                <td>Carrier rejected or failed to deliver (check DLT template/sender ID or recipient number).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Docker &amp; CLI Quick Commands</h2>
+        <pre># Start all services (Jasmin, Redis, RabbitMQ, Web UI)
+docker compose up -d
+
+# Check container health
+docker compose ps
+
+# Rebuild Web UI after code changes
+docker compose up -d --build
+
+# Run CLI inside the container
+docker compose exec smpp_ui python3 cli.py list-connectors
+docker compose exec smpp_ui python3 cli.py test-tcp --host 115.112.247.26 --port 2002
+docker compose exec smpp_ui python3 cli.py test-bind --cid iotiv_140
+docker compose exec smpp_ui python3 cli.py sms-history</pre>
+      </div>
+    </section>
+  </main>
+
+  <footer style="text-align: center;">
+    Jasmin SMPP Testing Console &mdash; Built by <strong style="color: var(--text);">Pralay Giri</strong>
+  </footer>
+
+  <script>
+    let lastLogs = { lines: [], categorized: {} };
+    let connectorsCache = {};
+    let editingCid = null;
+    let alertTimer = null;
+
+    function showAlert(message, type = 'info') {
+      const box = document.getElementById('alertBox');
+      const text = document.getElementById('alertText');
+      box.className = `alert-box show ${type}`;
+      text.textContent = message;
+      clearTimeout(alertTimer);
+      alertTimer = setTimeout(hideAlert, 4500);
+    }
+
+    function hideAlert() {
+      document.getElementById('alertBox').classList.remove('show');
+    }
+
+    async function withButtonLoading(btn, loadingText, fn) {
+      if (!btn) return fn();
+      const origHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span>${loadingText}`;
+      try {
+        return await fn();
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('active', panel.id === 'tab-' + tabName);
+      });
+      history.replaceState(null, '', '#' + tabName);
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opts,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    function editConnector(cid) {
+      const c = connectorsCache[cid];
+      if (!c) return;
+      editingCid = cid;
+      document.getElementById('connectorFormTitle').textContent = `Edit SMPP Connector: ${cid}`;
+      document.getElementById('cCid').value = c.cid;
+      document.getElementById('cCid').readOnly = true;
+      document.getElementById('cProvider').value = c.provider_name || '';
+      document.getElementById('cHost').value = c.host || '';
+      document.getElementById('cPort').value = c.port || 2775;
+      document.getElementById('cUser').value = c.username || '';
+      const pwdEl = document.getElementById('cPass');
+      pwdEl.value = '';
+      pwdEl.required = false;
+      pwdEl.placeholder = 'Leave blank to keep existing';
+      document.getElementById('pwdReqMark').textContent = '(optional)';
+      document.getElementById('cSystype').value = c.systype || '';
+      document.getElementById('cSender').value = c.default_sender_id || '';
+      const modeMap = { transceiver: 'TRX', transmitter: 'TX', receiver: 'RX' };
+      document.getElementById('cBind').value = modeMap[(c.bind_mode || '').toLowerCase()] || 'TRX';
+      document.getElementById('cThroughput').value = c.submit_throughput || 10;
+      document.getElementById('cTimeout').value = c.bind_timeout || 30;
+      document.getElementById('saveConnectorBtn').textContent = 'Update Connector';
+      document.getElementById('cancelEditBtn').style.display = 'inline-block';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelEdit() {
+      editingCid = null;
+      document.getElementById('connectorForm').reset();
+      document.getElementById('connectorFormTitle').textContent = 'Configure Third-Party SMPP Connector (smppccm)';
+      document.getElementById('cCid').readOnly = false;
+      const pwdEl = document.getElementById('cPass');
+      pwdEl.required = true;
+      pwdEl.placeholder = '';
+      document.getElementById('pwdReqMark').textContent = '*';
+      document.getElementById('saveConnectorBtn').textContent = 'Save Connector';
+      document.getElementById('cancelEditBtn').style.display = 'none';
+    }
+
+    async function saveConnector(e) {
+      e.preventDefault();
+      const btn = document.getElementById('saveConnectorBtn');
+      const fd = new FormData(e.target);
+      const body = Object.fromEntries(fd.entries());
+      const isEdit = Boolean(editingCid);
+      const url = isEdit ? `/api/connectors/${editingCid}` : '/api/connectors';
+      const method = isEdit ? 'PUT' : 'POST';
+      await withButtonLoading(btn, isEdit ? 'Updating...' : 'Saving...', async () => {
+        try {
+          await api(url, { method, body: JSON.stringify(body) });
+          const savedCid = isEdit ? editingCid : body.cid;
+          cancelEdit();
+          await refreshAll();
+          showAlert(`Connector "${savedCid}" ${isEdit ? 'updated' : 'saved'} successfully.`, 'ok');
+        } catch (err) {
+          showAlert(err.message, 'err');
+        }
+      });
+    }
+
+    async function connectorAction(cid, action, btn) {
+      const label = action === 'delete' ? 'Removing...' : (action === 'bind' ? 'Testing...' : 'Working...');
+      await withButtonLoading(btn, label, async () => {
+        try {
+          if (action === 'delete') {
+            await api(`/api/connectors/${cid}`, { method: 'DELETE' });
+            showAlert(`Connector "${cid}" removed.`, 'ok');
+          } else if (action === 'bind') {
+            const res = await api('/api/test/bind', { method: 'POST', body: JSON.stringify({ cid }) });
+            document.getElementById('testOutput').textContent = JSON.stringify(res, null, 2);
+            switchTab('test');
+            showAlert(
+              res.bind_success ? `Connector "${cid}" bound (${res.bind_status}).` : `Bind failed for "${cid}": ${res.error || res.bind_status}`,
+              res.bind_success ? 'ok' : 'err'
+            );
+          } else {
+            await api(`/api/connectors/${cid}/${action}`, { method: 'POST', body: '{}' });
+            showAlert(`Connector "${cid}" ${action}ed.`, 'ok');
+          }
+          await refreshAll();
+        } catch (err) {
+          showAlert(err.message, 'err');
+        }
+      });
+    }
+
+    async function loadConnectors() {
+      const data = await api('/api/connectors');
+      connectorsCache = {};
+      document.getElementById('connectorsCount').textContent = data.connectors.length;
+      const tbody = document.getElementById('connectorsBody');
+      const smsCid = document.getElementById('smsCid');
+      const logCid = document.getElementById('logCid');
+      const pduCid = document.getElementById('pduCid');
+      const prevSms = smsCid.value;
+      const prevLog = logCid.value;
+      const prevPdu = pduCid.value;
+
+      tbody.innerHTML = '';
+      smsCid.innerHTML = '';
+      logCid.innerHTML = '<option value="">All Logs</option>';
+      pduCid.innerHTML = '<option value="">All Connectors</option>';
+
+      if (!data.connectors.length) {
+        tbody.innerHTML = '<tr><td colspan="9" style="color: var(--muted);">No connectors configured yet.</td></tr>';
+      }
+
+      for (const c of data.connectors) {
+        connectorsCache[c.cid] = c;
+        const bound = (c.session || '').startsWith('BOUND_');
+        const badge = bound ? 'badge-ok' : (c.service === 'started' ? 'badge-warn' : 'badge-err');
+        tbody.innerHTML += `
+          <tr>
+            <td><strong>${c.cid}</strong></td>
+            <td>${c.provider_name}</td>
+            <td>${c.host}:${c.port}</td>
+            <td>${c.username}</td>
+            <td>${escapeHtml(c.default_sender_id || '-')}</td>
+            <td>${c.bind_mode}</td>
+            <td>${c.service}</td>
+            <td><span class="badge ${badge}">${c.session}</span></td>
+            <td>
+              <div class="row-actions">
+                <button class="ok" onclick="connectorAction('${c.cid}', 'bind', this)">Test Bind</button>
+                <button class="secondary" onclick="editConnector('${c.cid}')">Edit</button>
+                <button class="secondary" onclick="connectorAction('${c.cid}', 'start', this)">Start</button>
+                <button class="secondary" onclick="connectorAction('${c.cid}', 'stop', this)">Stop</button>
+                <button class="danger" onclick="connectorAction('${c.cid}', 'delete', this)">Remove</button>
+              </div>
+            </td>
+          </tr>`;
+        smsCid.innerHTML += `<option value="${c.cid}">${c.cid} (${c.provider_name} - ${c.session})</option>`;
+        logCid.innerHTML += `<option value="${c.cid}">${escapeHtml(c.cid)} (${escapeHtml(c.provider_name)})</option>`;
+        pduCid.innerHTML += `<option value="${c.cid}">${escapeHtml(c.cid)} (${escapeHtml(c.provider_name)})</option>`;
+      }
+      if (prevSms) smsCid.value = prevSms;
+      if (prevLog) logCid.value = prevLog;
+      if (prevPdu) pduCid.value = prevPdu;
+      syncDefaultSender();
+    }
+
+    function syncDefaultSender() {
+      const cid = document.getElementById('smsCid').value;
+      const c = connectorsCache[cid];
+      const senderEl = document.getElementById('smsSender');
+      senderEl.value = (c && c.default_sender_id) ? c.default_sender_id : '';
+    }
+
+    async function runTcpTest(btn) {
+      const out = document.getElementById('testOutput');
+      await withButtonLoading(btn, 'Testing TCP...', async () => {
+        try {
+          const res = await api('/api/test/tcp', {
+            method: 'POST',
+            body: JSON.stringify({
+              host: document.getElementById('testHost').value,
+              port: Number(document.getElementById('testPort').value),
+            }),
+          });
+          out.textContent = JSON.stringify(res, null, 2);
+          showAlert(
+            res.tcp_reachable ? `TCP reachable (${res.latency_ms} ms)` : `TCP failed: ${res.error}`,
+            res.tcp_reachable ? 'ok' : 'err'
+          );
+        } catch (err) {
+          out.textContent = 'ERROR: ' + err.message;
+          showAlert(err.message, 'err');
+        }
+      });
+    }
+
+    async function runDirectBindTest(btn) {
+      const out = document.getElementById('testOutput');
+      await withButtonLoading(btn, 'Testing Bind...', async () => {
+        try {
+          const res = await api('/api/test/bind', {
+            method: 'POST',
+            body: JSON.stringify({
+              host: document.getElementById('testHost').value,
+              port: Number(document.getElementById('testPort').value),
+              username: document.getElementById('testUser').value,
+              password: document.getElementById('testPass').value,
+              bind_mode: document.getElementById('testBind').value,
+            }),
+          });
+          out.textContent = JSON.stringify(res, null, 2);
+          showAlert(
+            res.bind_success ? `Direct SMPP Bind succeeded (${res.bind_status})` : `Bind failed: ${res.provider_response || res.error}`,
+            res.bind_success ? 'ok' : 'err'
+          );
+        } catch (err) {
+          out.textContent = 'ERROR: ' + err.message;
+          showAlert(err.message, 'err');
+        }
+      });
+    }
+
+    async function sendSms(e) {
+      e.preventDefault();
+      const btn = document.getElementById('sendSmsBtn');
+      const out = document.getElementById('smsOutput');
+      await withButtonLoading(btn, 'Sending...', async () => {
+        try {
+          const res = await api('/api/sms/send', {
+            method: 'POST',
+            body: JSON.stringify({
+              cid: document.getElementById('smsCid').value,
+              sender_id: document.getElementById('smsSender').value,
+              recipient: document.getElementById('smsTo').value,
+              content: document.getElementById('smsContent').value,
+            }),
+          });
+          out.textContent = JSON.stringify(res, null, 2);
+          await loadSmsHistory();
+          showAlert(
+            res.submit_status === 'SUBMITTED' ? `SMS submitted (ID: ${res.message_id})` : `SMS submit failed: ${res.submit_response}`,
+            res.submit_status === 'SUBMITTED' ? 'ok' : 'err'
+          );
+        } catch (err) {
+          out.textContent = 'ERROR: ' + err.message;
+          showAlert(err.message, 'err');
+        }
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function loadSmsHistory() {
+      const data = await api('/api/sms/history');
+      document.getElementById('smsCount').textContent = data.messages.length;
+      const tbody = document.getElementById('smsHistoryBody');
+      tbody.innerHTML = '';
+      if (!data.messages.length) {
+        tbody.innerHTML = '<tr><td colspan="11" style="color: var(--muted);">No test SMS sent yet.</td></tr>';
+      }
+      for (const m of data.messages) {
+        const dlr = m.delivery_status || 'PENDING';
+        const dlrBadge = dlr === 'DELIVRD' ? 'badge-ok' : (dlr === 'PENDING' ? 'badge-warn' : 'badge-err');
+        const smscAddr = m.smsc_host ? `${m.smsc_host}:${m.smsc_port}` : '-';
+        tbody.innerHTML += `
+          <tr>
+            <td>${escapeHtml(m.message_id || '-')}</td>
+            <td>${escapeHtml(m.cid)}</td>
+            <td>${escapeHtml(smscAddr)}</td>
+            <td>${escapeHtml(m.sender_id)}</td>
+            <td>${escapeHtml(m.recipient)}</td>
+            <td style="max-width: 220px; white-space: normal; word-break: break-word;">${escapeHtml(m.content || '-')}</td>
+            <td><span class="badge ${m.submit_status === 'SUBMITTED' ? 'badge-ok' : 'badge-err'}">${escapeHtml(m.submit_status)}</span></td>
+            <td><span class="badge ${dlrBadge}">${escapeHtml(dlr)}</span></td>
+            <td>${escapeHtml(m.error_code || '-')}</td>
+            <td>${escapeHtml(m.submitted_at || '-')}</td>
+            <td>${escapeHtml(m.delivered_at || '-')}</td>
+          </tr>`;
+      }
+    }
+
+    async function loadLogs(btn) {
+      await withButtonLoading(btn, 'Loading...', async () => {
+        const cid = document.getElementById('logCid').value;
+        lastLogs = await api(`/api/logs?cid=${encodeURIComponent(cid)}&lines=120`);
+        renderLogs();
+        if (btn) showAlert('Logs reloaded.', 'ok');
+      });
+    }
+
+    function renderLogs() {
+      const cat = document.getElementById('logCat').value;
+      const lines = cat === 'all' ? lastLogs.lines : (lastLogs.categorized[cat] || []);
+      document.getElementById('logsOutput').textContent = lines.length ? lines.join('\n') : 'No matching log entries.';
+    }
+
+    let pduCache = {};
+
+    function showPduModal(id) {
+      const p = pduCache[id];
+      if (!p) return;
+      document.getElementById('pduModalTitle').textContent = `${p.cid} — ${p.command} (${p.direction}, Seq ${p.sequence_number || '-'})`;
+      const fullObj = {
+        event_time_ist: p.event_time,
+        cid: p.cid,
+        direction: p.direction,
+        command: p.command,
+        sequence_number: p.sequence_number,
+        command_status: p.command_status,
+        raw_hex: p.raw_hex || '',
+        payload: p.payload_json,
+      };
+      document.getElementById('pduModalBody').textContent = JSON.stringify(fullObj, null, 2);
+      document.getElementById('pduModal').classList.add('show');
+    }
+
+    function closePduModal() {
+      document.getElementById('pduModal').classList.remove('show');
+    }
+
+    async function copyText(text, label = 'Copied to clipboard.') {
+      try {
+        await navigator.clipboard.writeText(text);
+        showAlert(label, 'ok');
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showAlert(label, 'ok');
+      }
+    }
+
+    function copyPduRow(id) {
+      const p = pduCache[id];
+      if (!p) return;
+      copyText(JSON.stringify(p.payload_json, null, 2), `Copied ${p.command} JSON!`);
+    }
+
+    function copyModalPdu() {
+      const text = document.getElementById('pduModalBody').textContent;
+      copyText(text, 'Copied full PDU JSON!');
+    }
+
+    async function loadPduLogs(btn) {
+      await withButtonLoading(btn, 'Loading...', async () => {
+        try {
+          const cid = document.getElementById('pduCid').value;
+          const cmd = document.getElementById('pduCmd').value;
+          const data = await api(`/api/pdu-logs?cid=${encodeURIComponent(cid)}&command=${encodeURIComponent(cmd)}&limit=100`);
+          document.getElementById('pduCount').textContent = data.pdus.length;
+          pduCache = {};
+          const tbody = document.getElementById('pduLogsBody');
+          tbody.innerHTML = '';
+          if (!data.pdus.length) {
+            tbody.innerHTML = '<tr><td colspan="8" style="color: var(--muted);">No SMPP PDU payloads recorded yet.</td></tr>';
+          }
+          for (const p of data.pdus) {
+            pduCache[p.id] = p;
+            const dirBadge = p.direction === 'OUTGOING' ? 'badge-warn' : 'badge-ok';
+            const stBadge = p.command_status === 'ESME_ROK' ? 'badge-ok' : 'badge-err';
+            const jsonPretty = JSON.stringify(p.payload_json, null, 2);
+            tbody.innerHTML += `
+              <tr>
+                <td>${escapeHtml(p.event_time || '-')}</td>
+                <td><strong>${escapeHtml(p.cid)}</strong></td>
+                <td><span class="badge ${dirBadge}">${escapeHtml(p.direction)}</span></td>
+                <td><code>${escapeHtml(p.command)}</code></td>
+                <td>${escapeHtml(p.sequence_number || '-')}</td>
+                <td><span class="badge ${stBadge}">${escapeHtml(p.command_status || '-')}</span></td>
+                <td><pre style="margin: 0; max-width: 440px; max-height: 110px;">${escapeHtml(jsonPretty)}</pre></td>
+                <td>
+                  <div class="row-actions">
+                    <button class="secondary" onclick="showPduModal(${p.id})">Show Log</button>
+                    <button onclick="copyPduRow(${p.id})">Copy</button>
+                  </div>
+                </td>
+              </tr>`;
+          }
+          if (btn) showAlert('SMPP payloads reloaded.', 'ok');
+        } catch (err) {
+          showAlert('Failed to load payloads: ' + err.message, 'err');
+        }
+      });
+    }
+
+    async function refreshAll(btn) {
+      const targetBtn = btn || document.getElementById('refreshAllBtn');
+      await withButtonLoading(targetBtn, 'Loading...', async () => {
+        try {
+          await Promise.all([loadConnectors(), loadSmsHistory(), loadLogs(), loadPduLogs()]);
+          if (btn) showAlert('All tabs refreshed.', 'ok');
+        } catch (err) {
+          showAlert('Refresh failed: ' + err.message, 'err');
+        }
+      });
+    }
+
+    const initialTab = location.hash.replace('#', '');
+    if (['connectors', 'test', 'sms', 'logs', 'pdus', 'docs'].includes(initialTab)) {
+      switchTab(initialTab);
+    }
+    refreshAll();
+  </script>
+</body>
+
+</html>
