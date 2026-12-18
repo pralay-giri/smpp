@@ -216,8 +216,42 @@ class SmsService
         return PduLoggerService::formatUtcToLocal($raw);
     }
 
-    public function listSmsHistory(int $limit = 50): array
+    private function istDateRangeToUtc(?string $fromDate, ?string $toDate): ?array
     {
+        if (!$fromDate && !$toDate) {
+            return null;
+        }
+        $offset = (int) config('jasmin.tz_offset_minutes', 330);
+        $startUtc = $fromDate
+            ? Carbon::createFromFormat('Y-m-d H:i:s', trim($fromDate) . ' 00:00:00', 'UTC')->subMinutes($offset)->format('Y-m-d H:i:s')
+            : '1970-01-01 00:00:00';
+        $endUtc = $toDate
+            ? Carbon::createFromFormat('Y-m-d H:i:s', trim($toDate) . ' 23:59:59', 'UTC')->subMinutes($offset)->format('Y-m-d H:i:s')
+            : '2099-12-31 23:59:59';
+        return [$startUtc, $endUtc];
+    }
+
+    public function listSmsHistory(int $page = 1, int $perPage = 15, ?string $fromDate = null, ?string $toDate = null): array
+    {
+        $page = max(1, $page);
+        $perPage = max(1, min(100, $perPage));
+        $range = $this->istDateRangeToUtc($fromDate, $toDate);
+
+        $whereSql = '';
+        $bindings = [];
+        if ($range) {
+            $whereSql = 'WHERE m.submitted_at BETWEEN ? AND ?';
+            $bindings = $range;
+        }
+
+        $countRow = DB::selectOne("SELECT COUNT(*) AS cnt FROM sms_messages m {$whereSql}", $bindings);
+        $total = (int) ($countRow->cnt ?? 0);
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        if ($page > $lastPage) {
+            $page = $lastPage;
+        }
+        $offset = ($page - 1) * $perPage;
+
         $rows = DB::select(
             "SELECT m.*, p.host AS smsc_host, p.port AS smsc_port,
                     d.delivery_status, d.error_code, d.delivered_at
@@ -226,17 +260,128 @@ class SmsService
              LEFT JOIN dlr_events d ON d.id = (
                  SELECT id FROM dlr_events WHERE message_id = m.message_id ORDER BY id DESC LIMIT 1
              )
+             {$whereSql}
              ORDER BY m.id DESC
-             LIMIT ?",
-            [$limit]
+             LIMIT ? OFFSET ?",
+            array_merge($bindings, [$perPage, $offset])
         );
 
-        return array_map(function ($r) {
+        $messages = array_map(function ($r) {
             $item = (array) $r;
             $item['submitted_at'] = PduLoggerService::formatUtcToLocal($item['submitted_at'] ?? null);
             $item['delivered_at'] = $this->formatDlrTimestamp($item['delivered_at'] ?? null);
             return $item;
         }, $rows);
+
+        return [
+            'messages' => $messages,
+            'pagination' => [
+                'page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'last_page' => $lastPage,
+            ],
+        ];
+    }
+
+    public function getRelatedPduPayloads(int $smsRowId): array
+    {
+        $sms = DB::table('sms_messages')->where('id', $smsRowId)->first();
+        if (!$sms) {
+            throw new RuntimeException("SMS record #{$smsRowId} not found.");
+        }
+
+        $dlr = $sms->message_id
+            ? DB::table('dlr_events')->where('message_id', $sms->message_id)->orderByDesc('id')->first()
+            : null;
+
+        $smscMsgId = null;
+        if ($dlr && !empty($dlr->raw_payload)) {
+            $raw = json_decode((string) $dlr->raw_payload, true);
+            if (is_array($raw)) {
+                $smscMsgId = $raw['id_smsc'] ?? $raw['connector'] ?? null;
+            }
+        }
+
+        $subDt = Carbon::createFromFormat('Y-m-d H:i:s', (string) $sms->submitted_at, 'UTC');
+        $winStart = $subDt->copy()->subSeconds(10)->format('Y-m-d H:i:s');
+        $winEnd = $subDt->copy()->addMinutes(5)->format('Y-m-d H:i:s');
+
+        $rows = DB::table('smpp_pdu_logs')
+            ->where('cid', $sms->cid)
+            ->whereBetween('event_time', [$winStart, $winEnd])
+            ->whereIn('command', ['submit_sm', 'submit_sm_resp', 'deliver_sm', 'deliver_sm_resp'])
+            ->orderBy('event_time')
+            ->orderBy('id')
+            ->get();
+
+        $matched = [];
+        $matchedSeqs = [];
+        foreach ($rows as $r) {
+            $payload = is_string($r->payload_json) ? json_decode($r->payload_json, true) : (array) $r->payload_json;
+            $fields = is_array($payload['fields'] ?? null) ? $payload['fields'] : [];
+            $dst = (string) ($fields['destination_addr'] ?? '');
+            $src = (string) ($fields['source_addr'] ?? '');
+            $mid = (string) ($fields['message_id'] ?? '');
+            $shortMsg = (string) ($fields['short_message'] ?? '');
+
+            $isMatch = ($dst === $sms->recipient)
+                || ($src === $sms->recipient)
+                || ($smscMsgId && ($mid === (string) $smscMsgId || str_contains($shortMsg, "id:{$smscMsgId}")));
+
+            if ($isMatch) {
+                $matchedSeqs["{$r->command}|{$r->sequence_number}"] = true;
+                $matched[] = [
+                    'id' => $r->id,
+                    'direction' => $r->direction,
+                    'command' => $r->command,
+                    'sequence_number' => $r->sequence_number,
+                    'command_status' => $r->command_status,
+                    'event_time_ist' => PduLoggerService::formatUtcToLocal((string) $r->event_time),
+                    'raw_hex' => $r->raw_hex,
+                    'payload' => $payload,
+                ];
+            } elseif ($r->command === 'submit_sm_resp' && isset($matchedSeqs["submit_sm|{$r->sequence_number}"])) {
+                $matched[] = [
+                    'id' => $r->id,
+                    'direction' => $r->direction,
+                    'command' => $r->command,
+                    'sequence_number' => $r->sequence_number,
+                    'command_status' => $r->command_status,
+                    'event_time_ist' => PduLoggerService::formatUtcToLocal((string) $r->event_time),
+                    'raw_hex' => $r->raw_hex,
+                    'payload' => $payload,
+                ];
+            } elseif ($r->command === 'deliver_sm_resp' && isset($matchedSeqs["deliver_sm|{$r->sequence_number}"])) {
+                $matched[] = [
+                    'id' => $r->id,
+                    'direction' => $r->direction,
+                    'command' => $r->command,
+                    'sequence_number' => $r->sequence_number,
+                    'command_status' => $r->command_status,
+                    'event_time_ist' => PduLoggerService::formatUtcToLocal((string) $r->event_time),
+                    'raw_hex' => $r->raw_hex,
+                    'payload' => $payload,
+                ];
+            }
+        }
+
+        return [
+            'sms' => [
+                'id' => $sms->id,
+                'message_id' => $sms->message_id,
+                'smsc_message_id' => $smscMsgId,
+                'cid' => $sms->cid,
+                'sender_id' => $sms->sender_id,
+                'recipient' => $sms->recipient,
+                'content' => $sms->content,
+                'submit_status' => $sms->submit_status,
+                'delivery_status' => $dlr->delivery_status ?? 'PENDING',
+                'error_code' => $dlr->error_code ?? null,
+                'submitted_at_ist' => PduLoggerService::formatUtcToLocal((string) $sms->submitted_at),
+            ],
+            'pdus' => $matched,
+        ];
     }
 
     public function listDlrEvents(int $limit = 50): array

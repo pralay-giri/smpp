@@ -212,9 +212,18 @@ class PduLoggerService
         return count($recent);
     }
 
-    public function listPduLogs(?string $cid = null, ?string $command = null, int $limit = 100): array
-    {
+    public function listPduLogs(
+        ?string $cid = null,
+        ?string $command = null,
+        int $page = 1,
+        int $perPage = 15,
+        ?string $fromDate = null,
+        ?string $toDate = null
+    ): array {
         $this->syncJasminPduLogs($cid);
+
+        $page = max(1, $page);
+        $perPage = max(1, min(100, $perPage));
 
         $query = DB::table('smpp_pdu_logs')
             ->select(['id', 'cid', 'direction', 'command', 'sequence_number', 'command_status', 'payload_json', 'raw_hex', 'event_time']);
@@ -225,10 +234,27 @@ class PduLoggerService
         if ($command) {
             $query->where('command', 'like', "%{$command}%");
         }
+        if ($fromDate || $toDate) {
+            $offsetMin = (int) config('jasmin.tz_offset_minutes', 330);
+            $startUtc = $fromDate
+                ? Carbon::createFromFormat('Y-m-d H:i:s', trim($fromDate) . ' 00:00:00', 'UTC')->subMinutes($offsetMin)->format('Y-m-d H:i:s')
+                : '1970-01-01 00:00:00';
+            $endUtc = $toDate
+                ? Carbon::createFromFormat('Y-m-d H:i:s', trim($toDate) . ' 23:59:59', 'UTC')->subMinutes($offsetMin)->format('Y-m-d H:i:s')
+                : '2099-12-31 23:59:59';
+            $query->whereBetween('event_time', [$startUtc, $endUtc]);
+        }
 
-        $rows = $query->orderByDesc('event_time')->orderByDesc('id')->limit($limit)->get();
+        $total = (clone $query)->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        if ($page > $lastPage) {
+            $page = $lastPage;
+        }
+        $offset = ($page - 1) * $perPage;
 
-        return $rows->map(function ($r) {
+        $rows = $query->orderByDesc('event_time')->orderByDesc('id')->offset($offset)->limit($perPage)->get();
+
+        $pdus = $rows->map(function ($r) {
             $payload = is_string($r->payload_json) ? json_decode($r->payload_json, true) : $r->payload_json;
             return [
                 'id' => $r->id,
@@ -242,5 +268,15 @@ class PduLoggerService
                 'event_time' => self::formatUtcToLocal($r->event_time),
             ];
         })->all();
+
+        return [
+            'pdus' => $pdus,
+            'pagination' => [
+                'page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'last_page' => $lastPage,
+            ],
+        ];
     }
 }

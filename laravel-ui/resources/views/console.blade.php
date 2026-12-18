@@ -407,6 +407,28 @@
       padding-bottom: 0.5rem;
     }
     .modal-head h3 { margin: 0; font-size: 1rem; color: var(--accent); }
+    .pdu-box {
+      width: 360px;
+      max-width: 100%;
+      height: 110px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      line-height: 1.35;
+      padding: 0.55rem 0.65rem;
+      resize: none;
+      overflow-y: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      cursor: default;
+      opacity: 1;
+    }
+    .pdu-box::-webkit-scrollbar {
+      display: none;
+    }
   </style>
 </head>
 
@@ -425,7 +447,8 @@
           <button class="danger" onclick="closePduModal()">Close</button>
         </div>
       </div>
-      <pre id="pduModalBody" style="margin: 0; max-height: 65vh;"></pre>
+      <div id="pduModalCards" style="overflow-y: auto; max-height: 68vh; display: grid; gap: 0.75rem;"></div>
+      <pre id="pduModalBody" style="display: none;"></pre>
     </div>
   </div>
 
@@ -570,6 +593,19 @@
         <pre id="smsOutput" style="margin-top: 0.75rem;">No SMS sent in this session yet.</pre>
 
         <h3>SMS &amp; DLR History</h3>
+        <div class="row-actions" style="margin-bottom: 0.75rem;">
+          <div>
+            <label style="margin-bottom: 0.15rem;">From Date</label>
+            <input id="smsFrom" type="date" style="width: auto;" onchange="loadSmsHistory(1)" />
+          </div>
+          <div>
+            <label style="margin-bottom: 0.15rem;">To Date</label>
+            <input id="smsTo" type="date" style="width: auto;" onchange="loadSmsHistory(1)" />
+          </div>
+          <div style="align-self: flex-end;">
+            <button type="button" class="secondary" onclick="loadSmsHistory(1, this)">Filter</button>
+          </div>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -585,11 +621,13 @@
                 <th>Err</th>
                 <th>Submitted (IST)</th>
                 <th>Delivered (IST)</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody id="smsHistoryBody"></tbody>
           </table>
         </div>
+        <div id="smsPagination" class="row-actions" style="margin-top: 0.75rem; justify-content: space-between;"></div>
       </div>
     </section>
 
@@ -620,17 +658,19 @@
       <div class="card">
         <h2>SMPP Payloads &amp; Responses (Stored as JSON in MySQL <code>smpp_pdu_logs</code>)</h2>
         <div class="row-actions">
-          <select id="pduCid" style="max-width: 220px;" onchange="loadPduLogs()">
+          <select id="pduCid" style="max-width: 220px;" onchange="loadPduLogs(null, 1)">
             <option value="">All Connectors</option>
           </select>
-          <select id="pduCmd" style="max-width: 220px;" onchange="loadPduLogs()">
+          <select id="pduCmd" style="max-width: 220px;" onchange="loadPduLogs(null, 1)">
             <option value="">All Commands</option>
             <option value="bind">bind / bind_resp</option>
             <option value="unbind">unbind / unbind_resp</option>
             <option value="submit_sm">submit_sm / submit_sm_resp</option>
             <option value="deliver_sm">deliver_sm / deliver_sm_resp</option>
           </select>
-          <button class="secondary" onclick="loadPduLogs(this)">Reload Payloads</button>
+          <input id="pduFrom" type="date" style="width: auto;" onchange="loadPduLogs(null, 1)" title="From Date" />
+          <input id="pduTo" type="date" style="width: auto;" onchange="loadPduLogs(null, 1)" title="To Date" />
+          <button class="secondary" onclick="loadPduLogs(this, 1)">Reload Payloads</button>
         </div>
         <div class="table-wrap" style="margin-top: 0.75rem;">
           <table>
@@ -649,6 +689,7 @@
             <tbody id="pduLogsBody"></tbody>
           </table>
         </div>
+        <div id="pduPagination" class="row-actions" style="margin-top: 0.75rem; justify-content: space-between;"></div>
       </div>
     </section>
 
@@ -777,8 +818,14 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
   <script>
     let lastLogs = { lines: [], categorized: {} };
     let connectorsCache = {};
+    let connectorsLoaded = false;
     let editingCid = null;
     let alertTimer = null;
+    let activeTab = 'connectors';
+    let smsPage = 1;
+    let smsPerPage = 15;
+    let pduPage = 1;
+    let pduPerPage = 15;
 
     function showAlert(message, type = 'info') {
       const box = document.getElementById('alertBox');
@@ -807,6 +854,7 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
     }
 
     function switchTab(tabName) {
+      activeTab = tabName;
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.tab === tabName);
       });
@@ -814,6 +862,30 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
         panel.classList.toggle('active', panel.id === 'tab-' + tabName);
       });
       history.replaceState(null, '', '#' + tabName);
+      loadTabData(tabName);
+    }
+
+    async function ensureConnectorsLoaded() {
+      if (!connectorsLoaded) {
+        await loadConnectors();
+      }
+    }
+
+    async function loadTabData(tabName, btn = null) {
+      if (tabName === 'connectors') {
+        await loadConnectors();
+      } else if (tabName === 'test') {
+        await ensureConnectorsLoaded();
+      } else if (tabName === 'sms') {
+        await ensureConnectorsLoaded();
+        await loadSmsHistory(smsPage);
+      } else if (tabName === 'logs') {
+        await ensureConnectorsLoaded();
+        await loadLogs(btn);
+      } else if (tabName === 'pdus') {
+        await ensureConnectorsLoaded();
+        await loadPduLogs(btn, pduPage);
+      }
     }
 
     async function api(url, opts = {}) {
@@ -915,6 +987,7 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
 
     async function loadConnectors() {
       const data = await api('/api/connectors');
+      connectorsLoaded = true;
       connectorsCache = {};
       document.getElementById('connectorsCount').textContent = data.connectors.length;
       const tbody = document.getElementById('connectorsBody');
@@ -1060,33 +1133,139 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
         .replace(/"/g, '&quot;');
     }
 
-    async function loadSmsHistory() {
-      const data = await api('/api/sms/history');
-      document.getElementById('smsCount').textContent = data.messages.length;
-      const tbody = document.getElementById('smsHistoryBody');
-      tbody.innerHTML = '';
-      if (!data.messages.length) {
-        tbody.innerHTML = '<tr><td colspan="11" style="color: var(--muted);">No test SMS sent yet.</td></tr>';
+    function renderPagination(containerId, pg, onPageFn, onPerPageFn) {
+      const el = document.getElementById(containerId);
+      if (!pg || pg.total === 0) {
+        el.innerHTML = '';
+        return;
       }
-      for (const m of data.messages) {
-        const dlr = m.delivery_status || 'PENDING';
-        const dlrBadge = dlr === 'DELIVRD' ? 'badge-ok' : (dlr === 'PENDING' ? 'badge-warn' : 'badge-err');
-        const smscAddr = m.smsc_host ? `${m.smsc_host}:${m.smsc_port}` : '-';
-        tbody.innerHTML += `
-          <tr>
-            <td>${escapeHtml(m.message_id || '-')}</td>
-            <td>${escapeHtml(m.cid)}</td>
-            <td>${escapeHtml(smscAddr)}</td>
-            <td>${escapeHtml(m.sender_id)}</td>
-            <td>${escapeHtml(m.recipient)}</td>
-            <td style="max-width: 220px; white-space: normal; word-break: break-word;">${escapeHtml(m.content || '-')}</td>
-            <td><span class="badge ${m.submit_status === 'SUBMITTED' ? 'badge-ok' : 'badge-err'}">${escapeHtml(m.submit_status)}</span></td>
-            <td><span class="badge ${dlrBadge}">${escapeHtml(dlr)}</span></td>
-            <td>${escapeHtml(m.error_code || '-')}</td>
-            <td>${escapeHtml(m.submitted_at || '-')}</td>
-            <td>${escapeHtml(m.delivered_at || '-')}</td>
-          </tr>`;
-      }
+      el.innerHTML = `
+        <div class="row-actions">
+          <button type="button" class="secondary" ${pg.page <= 1 ? 'disabled' : ''} onclick="${onPageFn}(${pg.page - 1})">&laquo; Prev</button>
+          <span style="font-size: 0.85rem; color: var(--muted);">Page <strong>${pg.page}</strong> of <strong>${pg.last_page}</strong> (${pg.total} total)</span>
+          <button type="button" class="secondary" ${pg.page >= pg.last_page ? 'disabled' : ''} onclick="${onPageFn}(${pg.page + 1})">Next &raquo;</button>
+        </div>
+        <div class="row-actions">
+          <label style="margin: 0;">Per page:</label>
+          <select style="width: auto;" onchange="${onPerPageFn}(Number(this.value))">
+            <option value="15" ${pg.per_page === 15 ? 'selected' : ''}>15</option>
+            <option value="25" ${pg.per_page === 25 ? 'selected' : ''}>25</option>
+            <option value="50" ${pg.per_page === 50 ? 'selected' : ''}>50</option>
+          </select>
+        </div>`;
+    }
+
+    function changeSmsPerPage(val) {
+      smsPerPage = val;
+      loadSmsHistory(1);
+    }
+
+    function initDefaultMonthDates() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const lastDay = String(new Date(y, now.getMonth() + 1, 0).getDate()).padStart(2, '0');
+      const firstDate = `${y}-${m}-01`;
+      const lastDate = `${y}-${m}-${lastDay}`;
+      ['smsFrom', 'pduFrom'].forEach(id => { document.getElementById(id).value = firstDate; });
+      ['smsTo', 'pduTo'].forEach(id => { document.getElementById(id).value = lastDate; });
+    }
+    initDefaultMonthDates();
+
+    async function loadSmsHistory(page = smsPage, btn = null) {
+      smsPage = page;
+      await withButtonLoading(btn, 'Filtering...', async () => {
+        const from = document.getElementById('smsFrom').value;
+        const to = document.getElementById('smsTo').value;
+        const data = await api(`/api/sms/history?page=${smsPage}&per_page=${smsPerPage}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+        const total = data.pagination ? data.pagination.total : data.messages.length;
+        document.getElementById('smsCount').textContent = total;
+        const tbody = document.getElementById('smsHistoryBody');
+        tbody.innerHTML = '';
+        if (!data.messages.length) {
+          tbody.innerHTML = '<tr><td colspan="12" style="color: var(--muted);">No test SMS found in selected date range.</td></tr>';
+        }
+        for (const m of data.messages) {
+          const dlr = m.delivery_status || 'PENDING';
+          const dlrBadge = dlr === 'DELIVRD' ? 'badge-ok' : (dlr === 'PENDING' ? 'badge-warn' : 'badge-err');
+          const smscAddr = m.smsc_host ? `${m.smsc_host}:${m.smsc_port}` : '-';
+          tbody.innerHTML += `
+            <tr>
+              <td>${escapeHtml(m.message_id || '-')}</td>
+              <td>${escapeHtml(m.cid)}</td>
+              <td>${escapeHtml(smscAddr)}</td>
+              <td>${escapeHtml(m.sender_id)}</td>
+              <td>${escapeHtml(m.recipient)}</td>
+              <td style="max-width: 220px; white-space: normal; word-break: break-word;">${escapeHtml(m.content || '-')}</td>
+              <td><span class="badge ${m.submit_status === 'SUBMITTED' ? 'badge-ok' : 'badge-err'}">${escapeHtml(m.submit_status)}</span></td>
+              <td><span class="badge ${dlrBadge}">${escapeHtml(dlr)}</span></td>
+              <td>${escapeHtml(m.error_code || '-')}</td>
+              <td>${escapeHtml(m.submitted_at || '-')}</td>
+              <td>${escapeHtml(m.delivered_at || '-')}</td>
+              <td><button type="button" class="secondary" onclick="viewSmsPayloads(${m.id}, this)">Payloads</button></td>
+            </tr>`;
+        }
+        renderPagination('smsPagination', data.pagination, 'loadSmsHistory', 'changeSmsPerPage');
+      });
+    }
+
+    let modalPduItems = [];
+
+    function copyModalItem(idx) {
+      const item = modalPduItems[idx];
+      if (!item) return;
+      copyText(JSON.stringify(item, null, 2), `Copied ${item.command} JSON!`);
+    }
+
+    async function viewSmsPayloads(smsId, btn) {
+      await withButtonLoading(btn, 'Loading...', async () => {
+        try {
+          const data = await api(`/api/sms/${smsId}/payloads`);
+          const s = data.sms;
+          modalPduItems = data.pdus || [];
+          document.getElementById('pduModalTitle').textContent = `SMS #${s.id} (${s.cid} -> ${s.recipient}) — ${modalPduItems.length} SMPP PDU(s)`;
+          document.getElementById('pduModalBody').textContent = JSON.stringify(data, null, 2);
+
+          const dlr = s.delivery_status || 'PENDING';
+          const dlrBadge = dlr === 'DELIVRD' ? 'badge-ok' : (dlr === 'PENDING' ? 'badge-warn' : 'badge-err');
+          let html = `
+            <div style="background: var(--panel-alt); border: 1px solid var(--border); border-radius: 6px; padding: 0.65rem 0.85rem; font-size: 0.84rem; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;">
+              <span><strong>Message ID:</strong> <code>${escapeHtml(s.message_id || '-')}</code></span>
+              <span><strong>Sender:</strong> ${escapeHtml(s.sender_id)}</span>
+              <span><strong>Recipient:</strong> ${escapeHtml(s.recipient)}</span>
+              <span><strong>DLR:</strong> <span class="badge ${dlrBadge}">${escapeHtml(dlr)}</span></span>
+              <span><strong>Text:</strong> ${escapeHtml(s.content || '-')}</span>
+            </div>`;
+
+          if (!modalPduItems.length) {
+            html += '<div style="color: var(--muted); padding: 0.5rem;">No matching SMPP PDUs found for this SMS.</div>';
+          }
+
+          modalPduItems.forEach((p, idx) => {
+            const dirBadge = p.direction === 'OUTGOING' ? 'badge-warn' : 'badge-ok';
+            const stBadge = p.command_status === 'ESME_ROK' ? 'badge-ok' : 'badge-err';
+            html += `
+              <div style="background: var(--panel-alt); border: 1px solid var(--border); border-radius: 6px; padding: 0.7rem 0.85rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                  <div class="row-actions">
+                    <span class="badge ${dirBadge}">${escapeHtml(p.direction)}</span>
+                    <strong><code>${escapeHtml(p.command)}</code></strong>
+                    <span style="font-size: 0.8rem; color: var(--muted);">Seq: ${escapeHtml(p.sequence_number || '-')}</span>
+                    <span class="badge ${stBadge}">${escapeHtml(p.command_status || '-')}</span>
+                    <span style="font-size: 0.8rem; color: var(--muted);">${escapeHtml(p.event_time_ist || '-')}</span>
+                  </div>
+                  <button type="button" class="secondary" onclick="copyModalItem(${idx})">Copy</button>
+                </div>
+                <pre style="margin: 0; max-height: 220px;">${escapeHtml(JSON.stringify(p.payload, null, 2))}</pre>
+              </div>`;
+          });
+
+          document.getElementById('pduModalCards').innerHTML = html;
+          document.getElementById('pduModal').classList.add('show');
+        } catch (err) {
+          showAlert('Failed to load related payloads: ' + err.message, 'err');
+        }
+      });
     }
 
     async function loadLogs(btn) {
@@ -1120,7 +1299,9 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
         raw_hex: p.raw_hex || '',
         payload: p.payload_json,
       };
-      document.getElementById('pduModalBody').textContent = JSON.stringify(fullObj, null, 2);
+      const jsonStr = JSON.stringify(fullObj, null, 2);
+      document.getElementById('pduModalBody').textContent = jsonStr;
+      document.getElementById('pduModalCards').innerHTML = `<pre style="margin: 0; max-height: 64vh;">${escapeHtml(jsonStr)}</pre>`;
       document.getElementById('pduModal').classList.add('show');
     }
 
@@ -1154,13 +1335,26 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
       copyText(text, 'Copied full PDU JSON!');
     }
 
-    async function loadPduLogs(btn) {
+    function goPduPage(page) {
+      loadPduLogs(null, page);
+    }
+
+    function changePduPerPage(val) {
+      pduPerPage = val;
+      loadPduLogs(null, 1);
+    }
+
+    async function loadPduLogs(btn = null, page = pduPage) {
+      pduPage = page;
       await withButtonLoading(btn, 'Loading...', async () => {
         try {
           const cid = document.getElementById('pduCid').value;
           const cmd = document.getElementById('pduCmd').value;
-          const data = await api(`/api/pdu-logs?cid=${encodeURIComponent(cid)}&command=${encodeURIComponent(cmd)}&limit=100`);
-          document.getElementById('pduCount').textContent = data.pdus.length;
+          const from = document.getElementById('pduFrom').value;
+          const to = document.getElementById('pduTo').value;
+          const data = await api(`/api/pdu-logs?cid=${encodeURIComponent(cid)}&command=${encodeURIComponent(cmd)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&page=${pduPage}&per_page=${pduPerPage}`);
+          const total = data.pagination ? data.pagination.total : data.pdus.length;
+          document.getElementById('pduCount').textContent = total;
           pduCache = {};
           const tbody = document.getElementById('pduLogsBody');
           tbody.innerHTML = '';
@@ -1180,7 +1374,7 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
                 <td><code>${escapeHtml(p.command)}</code></td>
                 <td>${escapeHtml(p.sequence_number || '-')}</td>
                 <td><span class="badge ${stBadge}">${escapeHtml(p.command_status || '-')}</span></td>
-                <td><pre style="margin: 0; max-width: 440px; max-height: 110px;">${escapeHtml(jsonPretty)}</pre></td>
+                <td><textarea readonly class="pdu-box">${escapeHtml(jsonPretty)}</textarea></td>
                 <td>
                   <div class="row-actions">
                     <button class="secondary" onclick="showPduModal(${p.id})">Show Log</button>
@@ -1189,6 +1383,7 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
                 </td>
               </tr>`;
           }
+          renderPagination('pduPagination', data.pagination, 'goPduPage', 'changePduPerPage');
           if (btn) showAlert('SMPP payloads reloaded.', 'ok');
         } catch (err) {
           showAlert('Failed to load payloads: ' + err.message, 'err');
@@ -1200,8 +1395,8 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
       const targetBtn = btn || document.getElementById('refreshAllBtn');
       await withButtonLoading(targetBtn, 'Loading...', async () => {
         try {
-          await Promise.all([loadConnectors(), loadSmsHistory(), loadLogs(), loadPduLogs()]);
-          if (btn) showAlert('All tabs refreshed.', 'ok');
+          await loadTabData(activeTab);
+          if (btn) showAlert(`Refreshed "${activeTab}" tab.`, 'ok');
         } catch (err) {
           showAlert('Refresh failed: ' + err.message, 'err');
         }
@@ -1211,8 +1406,9 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
     const initialTab = location.hash.replace('#', '');
     if (['connectors', 'test', 'sms', 'logs', 'pdus', 'docs'].includes(initialTab)) {
       switchTab(initialTab);
+    } else {
+      switchTab('connectors');
     }
-    refreshAll();
   </script>
 </body>
 

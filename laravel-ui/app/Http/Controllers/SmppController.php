@@ -106,9 +106,18 @@ class SmppController extends Controller
         return response()->json($res);
     }
 
-    public function smsHistory(): JsonResponse
+    public function smsHistory(Request $request): JsonResponse
     {
-        return response()->json(['messages' => $this->sms->listSmsHistory()]);
+        $page = (int) $request->query('page', 1);
+        $perPage = (int) $request->query('per_page', 15);
+        $from = $request->query('from') ?: null;
+        $to = $request->query('to') ?: null;
+        return response()->json($this->sms->listSmsHistory($page, $perPage, $from, $to));
+    }
+
+    public function smsPayloads(int $id): JsonResponse
+    {
+        return response()->json($this->sms->getRelatedPduPayloads($id));
     }
 
     public function dlrs(): JsonResponse
@@ -137,7 +146,10 @@ class SmppController extends Controller
     {
         $cid = $request->query('cid') ?: null;
         $command = $request->query('command') ?: null;
-        $limit = (int) $request->query('limit', 100);
-        return response()->json(['pdus' => $this->pduLogger->listPduLogs($cid, $command, $limit)]);
+        $page = (int) $request->query('page', 1);
+        $perPage = (int) $request->query('per_page', 15);
+        $from = $request->query('from') ?: null;
+        $to = $request->query('to') ?: null;
+        return response()->json($this->pduLogger->listPduLogs($cid, $command, $page, $perPage, $from, $to));
     }
 }

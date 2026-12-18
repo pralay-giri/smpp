@@ -16,6 +16,7 @@ Route::post('/test/bind', [SmppController::class, 'testBind']);
 
 Route::post('/sms/send', [SmppController::class, 'sendSms']);
 Route::get('/sms/history', [SmppController::class, 'smsHistory']);
+Route::get('/sms/{id}/payloads', [SmppController::class, 'smsPayloads']);
 Route::get('/dlrs', [SmppController::class, 'dlrs']);
 Route::match(['get', 'post'], '/dlr', [SmppController::class, 'dlrCallback']);
 
