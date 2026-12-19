@@ -18,6 +18,7 @@
       --err: #ef4444;
       --warn: #f59e0b;
     }
+
     [data-theme="light"] {
       --bg: #f1f5f9;
       --panel: #ffffff;
@@ -30,15 +31,51 @@
       --err: #dc2626;
       --warn: #d97706;
     }
-    [data-theme="light"] .alert-box.ok { background: #dcfce7; color: #14532d; }
-    [data-theme="light"] .alert-box.err { background: #fee2e2; color: #7f1d1d; }
-    [data-theme="light"] .alert-box.info { background: #e0f2fe; color: #0c4a6e; }
-    [data-theme="light"] .tab-count { background: #e2e8f0; color: #0f172a; }
-    [data-theme="light"] .tab-btn { color: var(--muted); background: transparent; }
-    [data-theme="light"] .tab-btn:hover { color: var(--text); background: rgba(2, 132, 199, 0.06); }
-    [data-theme="light"] .tab-btn.active { color: var(--accent); background: rgba(2, 132, 199, 0.08); }
-    [data-theme="light"] button.secondary { background: #e2e8f0; color: #0f172a; }
-    [data-theme="light"] button:not(.tab-btn):not(.secondary):not(.danger):not(.ok):not(.alert-close) { color: #ffffff; }
+
+    [data-theme="light"] .alert-box.ok {
+      background: #dcfce7;
+      color: #14532d;
+    }
+
+    [data-theme="light"] .alert-box.err {
+      background: #fee2e2;
+      color: #7f1d1d;
+    }
+
+    [data-theme="light"] .alert-box.info {
+      background: #e0f2fe;
+      color: #0c4a6e;
+    }
+
+    [data-theme="light"] .tab-count {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    [data-theme="light"] .tab-btn {
+      color: var(--muted);
+      background: transparent;
+    }
+
+    [data-theme="light"] .tab-btn:hover {
+      color: var(--text);
+      background: rgba(2, 132, 199, 0.06);
+    }
+
+    [data-theme="light"] .tab-btn.active {
+      color: var(--accent);
+      background: rgba(2, 132, 199, 0.08);
+    }
+
+    [data-theme="light"] button.secondary {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    [data-theme="light"] button:not(.tab-btn):not(.secondary):not(.danger):not(.ok):not(.alert-close) {
+      color: #ffffff;
+    }
+
     .theme-switch {
       display: inline-flex;
       align-items: center;
@@ -49,12 +86,14 @@
       color: var(--muted);
       margin: 0;
     }
+
     .theme-switch input {
       position: absolute;
       opacity: 0;
       width: 0;
       height: 0;
     }
+
     .theme-slider {
       position: relative;
       width: 42px;
@@ -64,6 +103,7 @@
       transition: background 0.2s;
       border: 1px solid var(--border);
     }
+
     .theme-slider::after {
       content: "";
       position: absolute;
@@ -75,10 +115,12 @@
       background: var(--accent);
       transition: transform 0.2s;
     }
-    .theme-switch input:checked + .theme-slider {
+
+    .theme-switch input:checked+.theme-slider {
       background: #cbd5e1;
     }
-    .theme-switch input:checked + .theme-slider::after {
+
+    .theme-switch input:checked+.theme-slider::after {
       transform: translateX(20px);
       background: #0284c7;
     }
@@ -450,7 +492,11 @@
       justify-content: center;
       padding: 1rem;
     }
-    .modal-backdrop.show { display: flex; }
+
+    .modal-backdrop.show {
+      display: flex;
+    }
+
     .modal-card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -463,6 +509,7 @@
       padding: 1rem 1.25rem;
       gap: 0.75rem;
     }
+
     .modal-head {
       display: flex;
       justify-content: space-between;
@@ -470,7 +517,13 @@
       border-bottom: 1px solid var(--border);
       padding-bottom: 0.5rem;
     }
-    .modal-head h3 { margin: 0; font-size: 1rem; color: var(--accent); }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 1rem;
+      color: var(--accent);
+    }
+
     .pdu-box {
       width: 360px;
       max-width: 100%;
@@ -490,6 +543,7 @@
       cursor: default;
       opacity: 1;
     }
+
     .pdu-box::-webkit-scrollbar {
       display: none;
     }
@@ -979,7 +1033,7 @@ docker compose exec smpp_ui python3 cli.py sms-history</pre>
         ...opts,
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Request failed');
+      if (!res.ok) throw new Error(data.error || data.message || 'Request failed');
       return data;
     }
 

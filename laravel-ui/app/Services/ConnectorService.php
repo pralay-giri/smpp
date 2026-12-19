@@ -242,7 +242,15 @@ class ConnectorService
         try {
             $password = Crypt::decryptString($row->password_enc);
         } catch (\Throwable) {
-            throw new RuntimeException("Stored password for [{$cid}] could not be decrypted (different key). Click Edit and re-enter its password once.");
+            $password = $this->tryDecryptLegacyFernet($row->password_enc);
+            if ($password === null) {
+                throw new RuntimeException("Stored password for [{$cid}] could not be decrypted (different key). Click Edit and re-enter its password once.");
+            }
+            // Migrate legacy Python Fernet token to Laravel Crypt automatically
+            DB::table('providers')->where('cid', $cid)->update([
+                'password_enc' => Crypt::encryptString($password),
+                'updated_at' => gmdate('Y-m-d H:i:s'),
+            ]);
         }
 
         $lines = [
@@ -275,6 +283,43 @@ class ConnectorService
         }
 
         return true;
+    }
+
+    private function tryDecryptLegacyFernet(string $token): ?string
+    {
+        $b64 = strtr($token, '-_', '+/');
+        $pad = strlen($b64) % 4;
+        if ($pad > 0) {
+            $b64 .= str_repeat('=', 4 - $pad);
+        }
+        $raw = base64_decode($b64, true);
+        if ($raw === false || strlen($raw) < 57 || ord($raw[0]) !== 0x80) {
+            return null;
+        }
+
+        $iv = substr($raw, 9, 16);
+        $cipher = substr($raw, 25, -32);
+        $hmacGiven = substr($raw, -32);
+        $signedPayload = substr($raw, 0, -32);
+
+        $jcliPwd = (string) config('jasmin.jcli_password', 'jclipwd');
+        $candidates = array_unique([(string) env('DB_PASSWORD', ''), 'smpp_db_pass']);
+
+        foreach ($candidates as $dbPwd) {
+            $keyBytes = hash('sha256', "{$jcliPwd}:{$dbPwd}:smpp_gateway", true);
+            $signingKey = substr($keyBytes, 0, 16);
+            $encKey = substr($keyBytes, 16, 16);
+            $hmacCalc = hash_hmac('sha256', $signedPayload, $signingKey, true);
+            if (!hash_equals($hmacCalc, $hmacGiven)) {
+                continue;
+            }
+            $plain = openssl_decrypt($cipher, 'aes-128-cbc', $encKey, OPENSSL_RAW_DATA, $iv);
+            if ($plain !== false) {
+                return $plain;
+            }
+        }
+
+        return null;
     }
 
     public function startConnector(string $cid): string
