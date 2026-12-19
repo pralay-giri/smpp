@@ -75,6 +75,24 @@
     [data-theme="light"] button:not(.tab-btn):not(.secondary):not(.danger):not(.ok):not(.alert-close) {
       color: #ffffff;
     }
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) var(--panel-alt);
+    }
+    *::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    *::-webkit-scrollbar-track {
+      background: var(--panel-alt);
+    }
+    *::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 999px;
+    }
+    *::-webkit-scrollbar-thumb:hover {
+      background: var(--accent);
+    }
 
     .theme-switch {
       display: inline-flex;
@@ -502,12 +520,16 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       width: 100%;
-      max-width: 720px;
-      max-height: 85vh;
+      max-width: 780px;
+      max-height: 90vh;
       display: flex;
       flex-direction: column;
-      padding: 1rem 1.25rem;
+      padding: 1.15rem 1.35rem;
       gap: 0.75rem;
+    }
+    #pduModal .modal-card {
+      max-width: 1080px;
+      max-height: 92vh;
     }
 
     .modal-head {
@@ -544,8 +566,15 @@
       opacity: 1;
     }
 
-    .pdu-box::-webkit-scrollbar {
+    .pdu-box::-webkit-scrollbar,
+    #pduModalCards::-webkit-scrollbar,
+    #pduModalCards pre::-webkit-scrollbar {
       display: none;
+    }
+    #pduModalCards,
+    #pduModalCards pre {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
     }
   </style>
 </head>
@@ -565,7 +594,7 @@
           <button class="danger" onclick="closePduModal()">Close</button>
         </div>
       </div>
-      <div id="pduModalCards" style="overflow-y: auto; max-height: 68vh; display: grid; gap: 0.75rem;"></div>
+      <div id="pduModalCards" style="overflow-y: auto; max-height: 78vh; display: grid; gap: 0.75rem;"></div>
       <pre id="pduModalBody" style="display: none;"></pre>
     </div>
   </div>
