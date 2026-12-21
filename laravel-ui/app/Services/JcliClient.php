@@ -112,7 +112,7 @@ class JcliClient
             $this->timeout
         );
         if (!$sock) {
-            throw new RuntimeException("Failed to connect to Jasmin JCLI at {$this->host}:{$this->port}: {$errstr} ({$errno})");
+            throw new RuntimeException("Failed to connect to SMPP Gateway JCLI at {$this->host}:{$this->port}: {$errstr} ({$errno})");
         }
         $this->sock = $sock;
 

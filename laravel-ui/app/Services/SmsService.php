@@ -42,7 +42,7 @@ class SmsService
             if (!str_contains($groups, $gid)) {
                 $resp = $jcli->executeInteractive('group -a', ["gid {$gid}", 'ok']);
                 if (!str_contains($resp, 'Successfully added') && !str_contains($resp, 'already exists')) {
-                    throw new RuntimeException("Failed to create Jasmin group [{$gid}]: {$resp}");
+                    throw new RuntimeException("Failed to create SMPP Gateway group [{$gid}]: {$resp}");
                 }
             }
 
@@ -56,7 +56,7 @@ class SmsService
                     'ok',
                 ]);
                 if (!str_contains($resp, 'Successfully added') && !str_contains($resp, 'already exists')) {
-                    throw new RuntimeException("Failed to create Jasmin user [{$uid}]: {$resp}");
+                    throw new RuntimeException("Failed to create SMPP Gateway user [{$uid}]: {$resp}");
                 }
             }
             $jcli->persist();

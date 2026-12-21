@@ -232,11 +232,11 @@ class ConnectorService
 
         $row = DB::table('providers')->where('cid', $cid)->first();
         if (!$row) {
-            throw new RuntimeException("Connector [{$cid}] not found in MySQL or Jasmin.");
+            throw new RuntimeException("Connector [{$cid}] not found in MySQL or SMPP Gateway.");
         }
 
         if (empty($row->password_enc)) {
-            throw new RuntimeException("Connector [{$cid}] is missing in Jasmin and has no saved password yet. Click Edit and save its password once.");
+            throw new RuntimeException("Connector [{$cid}] is missing in SMPP Gateway and has no saved password yet. Click Edit and save its password once.");
         }
 
         try {
@@ -275,7 +275,7 @@ class ConnectorService
         try {
             $resp = $jcli->executeInteractive('smppccm -a', $lines);
             if (!str_contains($resp, 'Successfully added connector')) {
-                throw new RuntimeException("Failed to restore connector [{$cid}] in Jasmin: {$resp}");
+                throw new RuntimeException("Failed to restore connector [{$cid}] in SMPP Gateway: {$resp}");
             }
             $jcli->persist();
         } finally {

@@ -1,6 +1,6 @@
-# Local SMPP Testing Environment (Jasmin SMS Gateway + PHP/Laravel)
+# Local SMPP Testing Environment (PHP/Laravel)
 
-Reusable local SMPP v3.4 testing environment using **Jasmin SMS Gateway**, **Redis**, **RabbitMQ**, **MySQL 8.0**, **phpMyAdmin**, and a **PHP 8.4 / Laravel** Web UI & Artisan CLI running on Docker Engine in Ubuntu WSL2.
+Reusable local SMPP v3.4 testing environment using an **SMPP Gateway**, **Redis**, **RabbitMQ**, **MySQL 8.0**, **phpMyAdmin**, and a **PHP 8.4 / Laravel** Web UI & Artisan CLI running on Docker Engine in Ubuntu WSL2.
 
 ## Architecture
 
@@ -9,9 +9,9 @@ Browser (http://127.0.0.1:18080)       phpMyAdmin (http://127.0.0.1:18082)
         |                                       |
         v                                       v
 smpp_ui (PHP 8.4 / Laravel + Apache :80) -> mysql (MySQL 8.0 :13306)
-        |  JCLI (jasmin:8990) & HTTP API (jasmin:1401) [internal only]
+        |  JCLI (:8990) & HTTP API (:1401) [internal only]
         v
-Jasmin SMS Gateway (Redis + RabbitMQ)
+SMPP Gateway (Redis + RabbitMQ)
         |  SMPP v3.4 Client Bind (TRX / TX / RX)
         v
 Third-Party SMS Provider (SMSC)
@@ -21,9 +21,9 @@ Third-Party SMS Provider (SMSC)
 
 - `laravel-ui/` — Active PHP 8.4 / Laravel Web UI, API, and Artisan CLI (`smpp_laravel_ui`)
 - `python-ui/` — Legacy Python UI/CLI (commented out in `docker-compose.yml`)
-- `docker-compose.yml` — Service orchestration (`mysql`, `phpmyadmin`, `redis`, `rabbitmq`, `jasmin`, `smpp_ui`)
+- `docker-compose.yml` — Service orchestration (`mysql`, `phpmyadmin`, `redis`, `rabbitmq`, `smpp_ui`)
 - `.env.example` / `.env` — Port and credential configuration (`.env` is gitignored)
-- `logs/jasmin/` — Jasmin gateway logs (mounted read-only into `smpp_ui`)
+- `logs/` — Gateway logs (mounted read-only into `smpp_ui`)
 - `tests/mock_smsc.py` — Optional local SMPP v3.4 mock SMSC for offline testing
 
 ## Quick Start
@@ -47,7 +47,7 @@ docker compose ps
 ### Internal Docker Network Ports (Not Exposed on Host)
 
 - `smpp_ui` (`smpp-ui`): `80` (Laravel Web UI & DLR webhook `http://smpp-ui:80/api/dlr`)
-- `jasmin`: `8990` (JCLI), `1401` (HTTP `/send`), `2775` (SMPP server)
+- `smpp-gateway`: `8990` (JCLI), `1401` (HTTP `/send`), `2775` (SMPP server)
 - `mysql`: `3306`
 - `phpmyadmin`: `80`
 - `redis`: `6379`
@@ -59,21 +59,21 @@ Responsive 6-tab console with loading spinners, disabled button states during re
 
 1. **Connectors**
    - Add and edit third-party SMPP connectors (`cid`, `provider_name`, `host`, `port`, `username`, `password`, `systype`, `default_sender_id`, `bind_mode` `TRX`/`TX`/`RX`, `submit_throughput`, `bind_timeout`).
-   - Passwords are encrypted in MySQL (`password_enc` via Laravel `Crypt`); clicking **Start**, **Test Bind**, or **Update Connector** automatically restores missing connectors into Jasmin.
+   - Passwords are encrypted in MySQL (`password_enc` via Laravel `Crypt`); clicking **Start**, **Test Bind**, or **Update Connector** automatically restores missing connectors into the gateway.
 2. **Connection & Bind Test**
    - **Test TCP Connectivity:** Checks DNS resolution, TCP reachability, and latency (ms).
    - **Test SMPP Bind (Direct):** Sends a raw SMPP v3.4 `bind_*` + `unbind` probe (`ESME_ROK`, `ESME_RINVPASWD`, `ESME_RINVSYSID`, `ESME_RBINDFAIL`).
 3. **Send SMS & DLR**
    - **Sender ID** is auto-filled from the selected connector's `Default Sender ID` (read-only).
-   - Submits test SMS via Jasmin HTTP `/send` (`dlr=yes`, `dlr-level=2`) and monitors `SMS & DLR History` (`Message ID`, `CID`, `SMSC IP:Port`, `Sender`, `Recipient`, `Message`, `Submit`, `DLR Status`, `Err`, `Submitted (IST)`, `Delivered (IST)`).
+   - Submits test SMS via HTTP `/send` (`dlr=yes`, `dlr-level=2`) and monitors `SMS & DLR History` (`Message ID`, `CID`, `SMSC IP:Port`, `Sender`, `Recipient`, `Message`, `Submit`, `DLR Status`, `Err`, `Submitted (IST)`, `Delivered (IST)`).
 4. **Connection Logs**
-   - Reads only important Jasmin logs (`default-*.log`, `messages.log`, `dlr-thrower.log`, `http-api.log`), redacts passwords, and categorizes into `TCP Errors`, `Auth / Bind Failures`, `Disconnects`, `Submit Errors`, and `DLR Events`.
+   - Reads only important gateway logs (`default-*.log`, `messages.log`, `dlr-thrower.log`, `http-api.log`), redacts passwords, and categorizes into `TCP Errors`, `Auth / Bind Failures`, `Disconnects`, `Submit Errors`, and `DLR Events`.
 5. **SMPP Payloads**
    - Displays outgoing and incoming SMPP PDUs (`bind_*`, `unbind*`, `submit_sm*`, `deliver_sm*` — `enquire_link` is excluded) stored as JSON in MySQL `smpp_pdu_logs`, with connector/command filters (showing provider names), **Show Log** modal, and **Copy** JSON buttons.
 6. **Docs & Guide**
    - Built-in architecture, workflow, status code reference, and commands.
 
-## MySQL Database (`jasmin_smpp`)
+## MySQL Database
 
 Viewable via **phpMyAdmin** (`http://127.0.0.1:18082`):
 

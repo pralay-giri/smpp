@@ -4,7 +4,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jasmin SMPP Testing Console</title>
+  <title>SMPP Testing Console</title>
+  <link rel="icon" type="image/jpeg" href="/logo.jpg" />
   <style>
     :root {
       --bg: #0f172a;
@@ -508,9 +509,11 @@
     .sdt-wrap {
       position: relative;
     }
+
     .sdt-wrap input {
       cursor: pointer;
     }
+
     .sdt-popup {
       display: none;
       position: absolute;
@@ -525,9 +528,11 @@
       padding: 0.85rem;
       user-select: none;
     }
+
     .sdt-popup.open {
       display: block;
     }
+
     .sdt-header {
       display: flex;
       align-items: center;
@@ -537,6 +542,7 @@
       font-size: 0.9rem;
       color: var(--text);
     }
+
     .sdt-nav-btn {
       background: transparent;
       border: 1px solid var(--border);
@@ -551,10 +557,12 @@
       justify-content: center;
       font-size: 0.95rem;
     }
+
     .sdt-nav-btn:hover {
       border-color: var(--accent);
       color: var(--accent);
     }
+
     .sdt-weekdays,
     .sdt-days {
       display: grid;
@@ -562,12 +570,14 @@
       text-align: center;
       gap: 2px;
     }
+
     .sdt-weekdays span {
       font-size: 0.75rem;
       font-weight: 600;
       color: var(--muted);
       padding: 0.25rem 0;
     }
+
     .sdt-day {
       background: transparent;
       border: none;
@@ -583,18 +593,22 @@
       align-items: center;
       justify-content: center;
     }
+
     .sdt-day:hover {
       background: rgba(56, 189, 248, 0.16);
     }
+
     .sdt-day.muted {
       color: var(--muted);
       opacity: 0.45;
     }
+
     .sdt-day.selected {
       background: var(--accent);
       color: #0b1120;
       font-weight: 700;
     }
+
     .sdt-time-row {
       margin-top: 0.75rem;
       padding-top: 0.75rem;
@@ -604,6 +618,7 @@
       justify-content: center;
       gap: 0.55rem;
     }
+
     .sdt-spin {
       display: flex;
       flex-direction: column;
@@ -611,6 +626,7 @@
       gap: 0.2rem;
       min-width: 42px;
     }
+
     .sdt-spin button {
       background: transparent;
       border: none;
@@ -621,10 +637,12 @@
       line-height: 1;
       border-radius: 4px;
     }
+
     .sdt-spin button:hover {
       color: var(--accent);
       background: rgba(56, 189, 248, 0.12);
     }
+
     .sdt-spin span {
       font-size: 0.95rem;
       font-weight: 600;
@@ -632,11 +650,13 @@
       min-width: 28px;
       text-align: center;
     }
+
     .sdt-colon {
       font-weight: 700;
       color: var(--muted);
       font-size: 1rem;
     }
+
     .sdt-footer {
       margin-top: 0.7rem;
       padding-top: 0.55rem;
@@ -645,6 +665,7 @@
       justify-content: space-between;
       gap: 0.5rem;
     }
+
     .sdt-footer button {
       padding: 0.32rem 0.75rem;
       font-size: 0.78rem;
@@ -754,7 +775,11 @@
   </div>
 
   <header>
-    <h1>Jasmin SMS Gateway &mdash; Local SMPP Testing Console</h1>
+    <div style="display: flex; align-items: center; gap: 0.65rem;">
+      <img src="/logo-iotivity.jpg" alt="IoTivity"
+        style="height: 32px; width: auto; border-radius: 6px; object-fit: contain;" />
+      <h1>SMPP Console</h1>
+    </div>
     <div class="header-actions">
       <label class="theme-switch" title="Toggle Dark / Light Theme">
         <span id="themeLabel">Dark</span>
@@ -936,7 +961,7 @@
           </div>
           <div style="margin-top: 0.75rem;">
             <label>Message Content *</label>
-            <textarea id="smsContent" rows="2" placeholder="Test SMS from Jasmin" required></textarea>
+            <textarea id="smsContent" rows="2" placeholder="Test SMS" required></textarea>
           </div>
           <div style="margin-top: 0.75rem;">
             <button id="sendSmsBtn" type="submit">Send Test SMS</button>
@@ -1053,16 +1078,18 @@
    |
    v
 smpp_ui (PHP 8.4 / Laravel + Apache :80, DLR Webhook /api/dlr)
-   |  JCLI (jasmin:8990) &amp; HTTP API (jasmin:1401) [internal only]
+   |  JCLI (:8990) &amp; HTTP API (:1401) [internal only]
    v
-Jasmin SMS Gateway (Redis + RabbitMQ)  ---&gt;  MySQL 8.0 (127.0.0.1:8092 / jasmin_smpp)
+SMPP Gateway (Redis + RabbitMQ)  ---&gt;  MySQL 8.0 (127.0.0.1:8092)
    |  SMPP v3.4 Client Bind (TRX / TX / RX)        ^
    v                                               |
 Third-Party SMSC (Provider IP:Port)       phpMyAdmin (http://127.0.0.1:8091)</pre>
         <p style="color: var(--muted); font-size: 0.88rem; margin-bottom: 0;">
-          Jasmin operates strictly as an <strong>SMPP Client</strong> connecting outbound to your SMS provider.
-          Provider passwords are encrypted with Laravel's <code>APP_KEY</code> in MySQL <code>providers.password_enc</code>
-          (never logged or exposed in the UI). External host ports: <code>8090</code> (Web UI), <code>8091</code> (phpMyAdmin),
+          The gateway operates strictly as an <strong>SMPP Client</strong> connecting outbound to your SMS provider.
+          Provider passwords are encrypted with Laravel's <code>APP_KEY</code> in MySQL
+          <code>providers.password_enc</code>
+          (never logged or exposed in the UI). External host ports: <code>8090</code> (Web UI), <code>8091</code>
+          (phpMyAdmin),
           and <code>8092</code> (MySQL).
         </p>
       </div>
@@ -1070,10 +1097,24 @@ Third-Party SMSC (Provider IP:Port)       phpMyAdmin (http://127.0.0.1:8091)</pr
       <div class="card">
         <h2>Step-by-Step Testing Workflow</h2>
         <ol style="padding-left: 1.25rem; margin: 0; font-size: 0.9rem; display: grid; gap: 0.5rem;">
-          <li><strong>Add / Edit Connector (Connectors tab):</strong> Click <strong>+ Add Connector</strong> to open the modal and enter Connection ID, Provider Name, SMSC Host/IP, Port, System ID/Username, Password, Default Sender ID, and Bind Mode (<code>TRX</code>, <code>TX</code>, or <code>RX</code>). Use <strong>Edit</strong> to update anytime.</li>
-          <li><strong>Test TCP &amp; Bind (Connectors / Connection &amp; Bind Test tab):</strong> Click <strong>Test Bind</strong> on a saved connector (automatically restores it in Jasmin if needed), or run <strong>Test TCP Connectivity</strong> and <strong>Test SMPP Bind (Direct)</strong> for ad-hoc probes until <code>BOUND_TRX</code>.</li>
-          <li><strong>Send Test SMS &amp; Monitor DLR (Send SMS &amp; DLR tab):</strong> Click <strong>+ Send Test SMS</strong>, select the bound connector (Sender ID auto-fills read-only from <code>Default Sender ID</code>), enter Recipient Mobile and Message Content, and submit. Filter by date range (current month by default), paginate, or click <strong>Payloads</strong> on any SMS row to inspect its separate <code>submit_sm</code> / <code>submit_sm_resp</code> / <code>deliver_sm</code> / <code>deliver_sm_resp</code> JSON cards.</li>
-          <li><strong>Inspect Logs &amp; Payloads (Connection Logs &amp; SMPP Payloads tabs):</strong> View redacted Jasmin logs (<code>default-*.log</code>, <code>messages.log</code>, <code>dlr-thrower.log</code>, <code>http-api.log</code>) or inspect all stored JSON PDUs in <code>smpp_pdu_logs</code> (<code>enquire_link</code> excluded) with <strong>Show Log</strong> and <strong>Copy</strong>.</li>
+          <li><strong>Add / Edit Connector (Connectors tab):</strong> Click <strong>+ Add Connector</strong> to open the
+            modal and enter Connection ID, Provider Name, SMSC Host/IP, Port, System ID/Username, Password, Default
+            Sender ID, and Bind Mode (<code>TRX</code>, <code>TX</code>, or <code>RX</code>). Use <strong>Edit</strong>
+            to update anytime.</li>
+          <li><strong>Test TCP &amp; Bind (Connectors / Connection &amp; Bind Test tab):</strong> Click <strong>Test
+              Bind</strong> on a saved connector (automatically restores it if needed), or run <strong>Test TCP
+              Connectivity</strong> and <strong>Test SMPP Bind (Direct)</strong> for ad-hoc probes until
+            <code>BOUND_TRX</code>.</li>
+          <li><strong>Send Test SMS &amp; Monitor DLR (Send SMS &amp; DLR tab):</strong> Click <strong>+ Send Test
+              SMS</strong>, select the bound connector (Sender ID auto-fills read-only from
+            <code>Default Sender ID</code>), enter Recipient Mobile and Message Content, and submit. Filter by date
+            range (current month by default), paginate, or click <strong>Payloads</strong> on any SMS row to inspect its
+            separate <code>submit_sm</code> / <code>submit_sm_resp</code> / <code>deliver_sm</code> /
+            <code>deliver_sm_resp</code> JSON cards.</li>
+          <li><strong>Inspect Logs &amp; Payloads (Connection Logs &amp; SMPP Payloads tabs):</strong> View redacted
+            gateway logs (<code>default-*.log</code>, <code>messages.log</code>, <code>dlr-thrower.log</code>,
+            <code>http-api.log</code>) or inspect all stored JSON PDUs in <code>smpp_pdu_logs</code>
+            (<code>enquire_link</code> excluded) with <strong>Show Log</strong> and <strong>Copy</strong>.</li>
         </ol>
       </div>
 
@@ -1136,7 +1177,7 @@ Third-Party SMSC (Provider IP:Port)       phpMyAdmin (http://127.0.0.1:8091)</pr
 
       <div class="card">
         <h2>Docker &amp; Laravel Artisan CLI Commands</h2>
-        <pre># Start all services (MySQL, phpMyAdmin, Jasmin, Redis, RabbitMQ, Laravel UI)
+        <pre># Start all services (MySQL, phpMyAdmin, SMPP Gateway, Redis, RabbitMQ, Laravel UI)
 docker compose up -d
 
 # Check container health
@@ -1491,7 +1532,7 @@ docker compose exec smpp_ui php artisan smpp:cli history</pre>
       const ampmVal = document.getElementById('sdtAmPmVal');
       if (!wrap || !input || !popup) return;
 
-      const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
       const now = new Date();
       let viewYear = now.getFullYear();
       let viewMonth = now.getMonth();
