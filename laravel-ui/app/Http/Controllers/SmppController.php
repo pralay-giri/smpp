@@ -97,11 +97,17 @@ class SmppController extends Controller
 
     public function sendSms(Request $request): JsonResponse
     {
+        $sdt = $request->input('schedule_delivery_time');
+        $vpRaw = $request->input('validity_period');
+        $vp = ($vpRaw !== null && $vpRaw !== '') ? (int) $vpRaw : null;
+
         $res = $this->sms->sendTestSms(
             cid: (string) $request->input('cid', ''),
             senderId: (string) $request->input('sender_id', ''),
             recipient: (string) $request->input('recipient', ''),
             content: (string) $request->input('content', ''),
+            scheduleDeliveryTime: $sdt !== null && $sdt !== '' ? (string) $sdt : null,
+            validityPeriod: $vp,
         );
         return response()->json($res);
     }

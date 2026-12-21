@@ -95,7 +95,9 @@ class SmsService
         string $senderId,
         string $recipient,
         string $content,
-        ?string $dlrUrl = null
+        ?string $dlrUrl = null,
+        ?string $scheduleDeliveryTime = null,
+        ?int $validityPeriod = null
     ): array {
         $cid = $this->connectors->validateCid($cid);
         $senderId = $this->validateSender($senderId);
@@ -103,6 +105,11 @@ class SmsService
         $content = trim($content);
         if ($content === '') {
             throw new InvalidArgumentException('Message content cannot be empty.');
+        }
+
+        $sdt = $this->formatScheduleDeliveryTime($scheduleDeliveryTime);
+        if ($validityPeriod !== null && $validityPeriod <= 0) {
+            throw new InvalidArgumentException('Validity period must be a positive integer (minutes).');
         }
 
         $this->ensureApiUserAndGroup();
@@ -119,18 +126,26 @@ class SmsService
         $responseBody = '';
         $messageId = null;
 
+        $query = [
+            'username' => config('jasmin.api_user'),
+            'password' => config('jasmin.api_password'),
+            'from' => $senderId,
+            'to' => $recipient,
+            'content' => $content,
+            'dlr' => 'yes',
+            'dlr-level' => '2',
+            'dlr-method' => 'POST',
+            'dlr-url' => $callbackUrl,
+        ];
+        if ($sdt !== '') {
+            $query['sdt'] = $sdt;
+        }
+        if ($validityPeriod !== null) {
+            $query['validity-period'] = (string) $validityPeriod;
+        }
+
         try {
-            $response = Http::timeout(10)->get("http://{$httpHost}:{$httpPort}/send", [
-                'username' => config('jasmin.api_user'),
-                'password' => config('jasmin.api_password'),
-                'from' => $senderId,
-                'to' => $recipient,
-                'content' => $content,
-                'dlr' => 'yes',
-                'dlr-level' => '2',
-                'dlr-method' => 'POST',
-                'dlr-url' => $callbackUrl,
-            ]);
+            $response = Http::timeout(10)->get("http://{$httpHost}:{$httpPort}/send", $query);
             $responseBody = trim($response->body());
         } catch (\Throwable $e) {
             $responseBody = 'HTTP connection error: ' . $e->getMessage();
@@ -156,6 +171,8 @@ class SmsService
             'cid' => $cid,
             'sender_id' => $senderId,
             'recipient' => $recipient,
+            'schedule_delivery_time' => $sdt !== '' ? $sdt : null,
+            'validity_period' => $validityPeriod,
             'submit_status' => $statusText,
             'message_id' => $messageId,
             'submit_response' => $responseBody,
@@ -394,5 +411,32 @@ class SmsService
             }
             return $item;
         })->all();
+    }
+
+    /**
+     * Converts a datetime-local value (or raw 16-char SMPP time) to SMPP v3.4 format (YYMMDDhhmmsstnnp).
+     */
+    private function formatScheduleDeliveryTime(?string $input): string
+    {
+        $raw = $input !== null ? trim($input) : '';
+        if ($raw === '') {
+            return '';
+        }
+        if (preg_match('/^\d{15}[+\-R]$/', $raw)) {
+            return $raw;
+        }
+
+        $tz = new \DateTimeZone((string) config('app.timezone', 'Asia/Kolkata'));
+        foreach (['Y-m-d h:i A', 'Y-m-d g:i A', 'Y-m-d h:i:s A', 'Y-m-d\TH:i', 'Y-m-d\TH:i:s', 'Y-m-d H:i', 'Y-m-d H:i:s'] as $fmt) {
+            $dt = \DateTimeImmutable::createFromFormat($fmt, $raw, $tz);
+            if ($dt !== false) {
+                $offsetSeconds = $dt->getOffset();
+                $quarters = str_pad((string) intdiv(abs($offsetSeconds), 900), 2, '0', STR_PAD_LEFT);
+                $sign = $offsetSeconds >= 0 ? '+' : '-';
+                return $dt->format('ymdHis') . '0' . $quarters . $sign;
+            }
+        }
+
+        throw new InvalidArgumentException('Invalid schedule_delivery_time. Select a valid date/time or use 16-char SMPP format.');
     }
 }

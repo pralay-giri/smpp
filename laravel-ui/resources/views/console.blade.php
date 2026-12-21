@@ -503,6 +503,153 @@
         grid-template-columns: 1fr;
       }
     }
+
+    /* Unified Date & Time Picker (AM/PM) */
+    .sdt-wrap {
+      position: relative;
+    }
+    .sdt-wrap input {
+      cursor: pointer;
+    }
+    .sdt-popup {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      z-index: 60;
+      width: 290px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      padding: 0.85rem;
+      user-select: none;
+    }
+    .sdt-popup.open {
+      display: block;
+    }
+    .sdt-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.65rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+    .sdt-nav-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+    }
+    .sdt-nav-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .sdt-weekdays,
+    .sdt-days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      gap: 2px;
+    }
+    .sdt-weekdays span {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 0.25rem 0;
+    }
+    .sdt-day {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 0.82rem;
+      height: 32px;
+      width: 32px;
+      margin: 0 auto;
+      padding: 0;
+      border-radius: 50%;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .sdt-day:hover {
+      background: rgba(56, 189, 248, 0.16);
+    }
+    .sdt-day.muted {
+      color: var(--muted);
+      opacity: 0.45;
+    }
+    .sdt-day.selected {
+      background: var(--accent);
+      color: #0b1120;
+      font-weight: 700;
+    }
+    .sdt-time-row {
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+    }
+    .sdt-spin {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.2rem;
+      min-width: 42px;
+    }
+    .sdt-spin button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 0.15rem 0.45rem;
+      font-size: 0.85rem;
+      line-height: 1;
+      border-radius: 4px;
+    }
+    .sdt-spin button:hover {
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .sdt-spin span {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text);
+      min-width: 28px;
+      text-align: center;
+    }
+    .sdt-colon {
+      font-weight: 700;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+    .sdt-footer {
+      margin-top: 0.7rem;
+      padding-top: 0.55rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .sdt-footer button {
+      padding: 0.32rem 0.75rem;
+      font-size: 0.78rem;
+      border-radius: 6px;
+    }
   </style>
   <style>
     .modal-backdrop {
@@ -740,6 +887,52 @@
             <div><label>Sender ID *</label><input id="smsSender" placeholder="Set in Connector" readonly required />
             </div>
             <div><label>Recipient Mobile *</label><input id="smsTo" placeholder="919876543210" required /></div>
+          </div>
+          <div class="grid" style="margin-top: 0.75rem;">
+            <div>
+              <label>Schedule Delivery Time (IST, optional)</label>
+              <div class="sdt-wrap" id="sdtWrap">
+                <input id="smsSdt" type="text" readonly placeholder="Select Date & Time (optional)" />
+                <div class="sdt-popup" id="sdtPopup">
+                  <div class="sdt-header">
+                    <button type="button" class="sdt-nav-btn" id="sdtPrevMonth" title="Previous Month">&lsaquo;</button>
+                    <span id="sdtMonthLabel"></span>
+                    <button type="button" class="sdt-nav-btn" id="sdtNextMonth" title="Next Month">&rsaquo;</button>
+                  </div>
+                  <div class="sdt-weekdays">
+                    <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+                  </div>
+                  <div class="sdt-days" id="sdtDays"></div>
+                  <div class="sdt-time-row">
+                    <div class="sdt-spin">
+                      <button type="button" data-sdt-adj="hour:1" title="Increase Hour">&#9650;</button>
+                      <span id="sdtHourVal">12</span>
+                      <button type="button" data-sdt-adj="hour:-1" title="Decrease Hour">&#9660;</button>
+                    </div>
+                    <span class="sdt-colon">:</span>
+                    <div class="sdt-spin">
+                      <button type="button" data-sdt-adj="min:1" title="Increase Minute">&#9650;</button>
+                      <span id="sdtMinVal">00</span>
+                      <button type="button" data-sdt-adj="min:-1" title="Decrease Minute">&#9660;</button>
+                    </div>
+                    <span class="sdt-colon">:</span>
+                    <div class="sdt-spin">
+                      <button type="button" data-sdt-adj="ampm:1" title="Toggle AM/PM">&#9650;</button>
+                      <span id="sdtAmPmVal">AM</span>
+                      <button type="button" data-sdt-adj="ampm:-1" title="Toggle AM/PM">&#9660;</button>
+                    </div>
+                  </div>
+                  <div class="sdt-footer">
+                    <button type="button" class="btn-secondary" id="sdtClearBtn">Clear</button>
+                    <button type="button" id="sdtDoneBtn">Done</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <label>Validity Period (Minutes, optional)</label>
+              <input id="smsValidityPeriod" type="number" min="1" placeholder="e.g. 1440 (24 hrs)" />
+            </div>
           </div>
           <div style="margin-top: 0.75rem;">
             <label>Message Content *</label>
@@ -1270,6 +1463,8 @@ docker compose exec smpp_ui php artisan smpp:cli history</pre>
               sender_id: document.getElementById('smsSender').value,
               recipient: document.getElementById('smsTo').value,
               content: document.getElementById('smsContent').value,
+              schedule_delivery_time: document.getElementById('smsSdt').value.trim() || null,
+              validity_period: document.getElementById('smsValidityPeriod').value ? parseInt(document.getElementById('smsValidityPeriod').value, 10) : null,
             }),
           });
           out.textContent = JSON.stringify(res, null, 2);
@@ -1284,6 +1479,143 @@ docker compose exec smpp_ui php artisan smpp:cli history</pre>
         }
       });
     }
+
+    (function initSdtPicker() {
+      const wrap = document.getElementById('sdtWrap');
+      const input = document.getElementById('smsSdt');
+      const popup = document.getElementById('sdtPopup');
+      const monthLabel = document.getElementById('sdtMonthLabel');
+      const daysGrid = document.getElementById('sdtDays');
+      const hourVal = document.getElementById('sdtHourVal');
+      const minVal = document.getElementById('sdtMinVal');
+      const ampmVal = document.getElementById('sdtAmPmVal');
+      if (!wrap || !input || !popup) return;
+
+      const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      const now = new Date();
+      let viewYear = now.getFullYear();
+      let viewMonth = now.getMonth();
+      let selDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      let hr24 = now.getHours();
+      let hour12 = hr24 % 12 || 12;
+      let minute = now.getMinutes();
+      let ampm = hr24 >= 12 ? 'PM' : 'AM';
+
+      function syncInput() {
+        const y = selDate.getFullYear();
+        const m = String(selDate.getMonth() + 1).padStart(2, '0');
+        const d = String(selDate.getDate()).padStart(2, '0');
+        const hh = String(hour12).padStart(2, '0');
+        const mm = String(minute).padStart(2, '0');
+        input.value = `${y}-${m}-${d} ${hh}:${mm} ${ampm}`;
+      }
+
+      function render() {
+        monthLabel.textContent = `${months[viewMonth]} ${viewYear}`;
+        hourVal.textContent = String(hour12).padStart(2, '0');
+        minVal.textContent = String(minute).padStart(2, '0');
+        ampmVal.textContent = ampm;
+
+        daysGrid.innerHTML = '';
+        const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+        const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+        const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+
+        for (let i = firstDay - 1; i >= 0; i--) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sdt-day muted';
+          btn.textContent = prevMonthDays - i;
+          btn.onclick = () => {
+            selDate = new Date(viewYear, viewMonth - 1, prevMonthDays - i);
+            viewYear = selDate.getFullYear();
+            viewMonth = selDate.getMonth();
+            syncInput();
+            render();
+          };
+          daysGrid.appendChild(btn);
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isSel = selDate.getFullYear() === viewYear && selDate.getMonth() === viewMonth && selDate.getDate() === d;
+          btn.className = 'sdt-day' + (isSel ? ' selected' : '');
+          btn.textContent = d;
+          btn.onclick = () => {
+            selDate = new Date(viewYear, viewMonth, d);
+            syncInput();
+            render();
+          };
+          daysGrid.appendChild(btn);
+        }
+
+        const totalCells = firstDay + daysInMonth;
+        const trailing = (7 - (totalCells % 7)) % 7;
+        for (let d = 1; d <= trailing; d++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sdt-day muted';
+          btn.textContent = d;
+          btn.onclick = () => {
+            selDate = new Date(viewYear, viewMonth + 1, d);
+            viewYear = selDate.getFullYear();
+            viewMonth = selDate.getMonth();
+            syncInput();
+            render();
+          };
+          daysGrid.appendChild(btn);
+        }
+      }
+
+      input.addEventListener('click', () => {
+        const opening = !popup.classList.contains('open');
+        popup.classList.toggle('open', opening);
+        if (opening) {
+          if (!input.value) syncInput();
+          render();
+        }
+      });
+
+      document.getElementById('sdtPrevMonth').onclick = () => {
+        viewMonth--;
+        if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+        render();
+      };
+      document.getElementById('sdtNextMonth').onclick = () => {
+        viewMonth++;
+        if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+        render();
+      };
+
+      popup.querySelectorAll('[data-sdt-adj]').forEach(btn => {
+        btn.onclick = () => {
+          const [part, deltaStr] = btn.dataset.sdtAdj.split(':');
+          const delta = parseInt(deltaStr, 10);
+          if (part === 'hour') {
+            hour12 = ((hour12 - 1 + delta + 12) % 12) + 1;
+          } else if (part === 'min') {
+            minute = (minute + delta + 60) % 60;
+          } else if (part === 'ampm') {
+            ampm = ampm === 'AM' ? 'PM' : 'AM';
+          }
+          syncInput();
+          render();
+        };
+      });
+
+      document.getElementById('sdtClearBtn').onclick = () => {
+        input.value = '';
+        popup.classList.remove('open');
+      };
+      document.getElementById('sdtDoneBtn').onclick = () => {
+        if (!input.value) syncInput();
+        popup.classList.remove('open');
+      };
+      document.addEventListener('click', (ev) => {
+        if (!wrap.contains(ev.target)) popup.classList.remove('open');
+      });
+    })();
 
     function escapeHtml(str) {
       return String(str ?? '')
