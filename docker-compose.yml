@@ -131,12 +131,23 @@ services:
     volumes:
       - ./laravel-ui:/var/www/html
       - ./logs/jasmin:/app/logs/jasmin:ro
+    command:
+      - bash
+      - -c
+      - |
+        if [ ! -f .env ] && [ -f .env.example ]; then cp .env.example .env; fi
+        if [ ! -f vendor/autoload.php ]; then composer install --no-dev --optimize-autoloader --no-interaction; fi
+        if ! grep -q '^APP_KEY=base64:' .env 2>/dev/null; then php artisan key:generate --force; fi
+        chown -R www-data:www-data storage bootstrap/cache
+        chmod -R 775 storage bootstrap/cache
+        php artisan migrate --force
+        exec apache2-foreground
     healthcheck:
       test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/up') === false ? 1 : 0);"]
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 5s
+      start_period: 45s
     security_opt:
       - no-new-privileges:true
 
