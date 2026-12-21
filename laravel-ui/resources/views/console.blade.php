@@ -75,21 +75,26 @@
     [data-theme="light"] button:not(.tab-btn):not(.secondary):not(.danger):not(.ok):not(.alert-close) {
       color: #ffffff;
     }
+
     * {
       scrollbar-width: thin;
       scrollbar-color: var(--border) var(--panel-alt);
     }
+
     *::-webkit-scrollbar {
       width: 6px;
       height: 6px;
     }
+
     *::-webkit-scrollbar-track {
       background: var(--panel-alt);
     }
+
     *::-webkit-scrollbar-thumb {
       background: var(--border);
       border-radius: 999px;
     }
+
     *::-webkit-scrollbar-thumb:hover {
       background: var(--accent);
     }
@@ -527,6 +532,7 @@
       padding: 1.15rem 1.35rem;
       gap: 0.75rem;
     }
+
     #pduModal .modal-card {
       max-width: 1080px;
       max-height: 92vh;
@@ -571,6 +577,7 @@
     #pduModalCards pre::-webkit-scrollbar {
       display: none;
     }
+
     #pduModalCards,
     #pduModalCards pre {
       scrollbar-width: none;
@@ -845,44 +852,35 @@
       </div>
     </section>
 
-    <!-- Tab 5: Documentation & Guide -->
+    <!-- Tab 6: Documentation & Guide -->
     <section id="tab-docs" class="tab-panel">
       <div class="card">
-        <h2>Architecture &amp; How It Works</h2>
-        <pre>Browser (http://127.0.0.1:8080)
+        <h2>Architecture &amp; Ports</h2>
+        <pre>Browser (http://127.0.0.1:8090 or https://smpp.iotivity.in)
    |
    v
-smpp_ui (Python Web UI + DLR Webhook on :8081)
-   |  JCLI (jasmin:8990) &amp; HTTP API (jasmin:1401)
+smpp_ui (PHP 8.4 / Laravel + Apache :80, DLR Webhook /api/dlr)
+   |  JCLI (jasmin:8990) &amp; HTTP API (jasmin:1401) [internal only]
    v
-Jasmin SMS Gateway (Redis + RabbitMQ)
-   |  SMPP v3.4 Client Bind (TRX / TX / RX)
-   v
-Third-Party SMSC (Provider IP:Port)</pre>
+Jasmin SMS Gateway (Redis + RabbitMQ)  ---&gt;  MySQL 8.0 (127.0.0.1:8092 / jasmin_smpp)
+   |  SMPP v3.4 Client Bind (TRX / TX / RX)        ^
+   v                                               |
+Third-Party SMSC (Provider IP:Port)       phpMyAdmin (http://127.0.0.1:8091)</pre>
         <p style="color: var(--muted); font-size: 0.88rem; margin-bottom: 0;">
           Jasmin operates strictly as an <strong>SMPP Client</strong> connecting outbound to your SMS provider.
-          Provider credentials are stored in Jasmin's persistent volume (<code>jasmin_config</code>) and non-sensitive
-          metadata/DLR history in <code>data/smpp_test.db</code>. Passwords are never logged or exposed in the UI.
+          Provider passwords are encrypted with Laravel's <code>APP_KEY</code> in MySQL <code>providers.password_enc</code>
+          (never logged or exposed in the UI). External host ports: <code>8090</code> (Web UI), <code>8091</code> (phpMyAdmin),
+          and <code>8092</code> (MySQL).
         </p>
       </div>
 
       <div class="card">
         <h2>Step-by-Step Testing Workflow</h2>
         <ol style="padding-left: 1.25rem; margin: 0; font-size: 0.9rem; display: grid; gap: 0.5rem;">
-          <li><strong>Add Connector (Connectors tab):</strong> Enter Connection ID, Provider Name, SMSC Host/IP, Port,
-            System ID/Username, Password, and Bind Mode (<code>TRX</code>, <code>TX</code>, or <code>RX</code>), then
-            click <strong>Save Connector</strong>.</li>
-          <li><strong>Test TCP &amp; Bind (Connection &amp; Bind Test tab):</strong> Click <strong>Test Bind</strong> on
-            a saved connector, or test ad-hoc credentials directly using <strong>Test TCP Connectivity</strong> and
-            <strong>Test SMPP Bind (Direct)</strong>. Wait for <code>BOUND_TRX</code> (or
-            <code>BOUND_TX</code>/<code>BOUND_RX</code>).
-          </li>
-          <li><strong>Send Test SMS &amp; Check DLR (Send SMS &amp; DLR tab):</strong> Select the bound connector, enter
-            your approved Sender ID, Recipient Mobile, and message, then click <strong>Send Test SMS</strong>. Click
-            <strong>Refresh All</strong> to see the carrier DLR status.
-          </li>
-          <li><strong>Inspect Logs (Connection Logs tab):</strong> Filter redacted Jasmin logs by connector and error
-            category (TCP errors, Auth/Bind failures, Disconnects, Submit errors, DLR events).</li>
+          <li><strong>Add / Edit Connector (Connectors tab):</strong> Click <strong>+ Add Connector</strong> to open the modal and enter Connection ID, Provider Name, SMSC Host/IP, Port, System ID/Username, Password, Default Sender ID, and Bind Mode (<code>TRX</code>, <code>TX</code>, or <code>RX</code>). Use <strong>Edit</strong> to update anytime.</li>
+          <li><strong>Test TCP &amp; Bind (Connectors / Connection &amp; Bind Test tab):</strong> Click <strong>Test Bind</strong> on a saved connector (automatically restores it in Jasmin if needed), or run <strong>Test TCP Connectivity</strong> and <strong>Test SMPP Bind (Direct)</strong> for ad-hoc probes until <code>BOUND_TRX</code>.</li>
+          <li><strong>Send Test SMS &amp; Monitor DLR (Send SMS &amp; DLR tab):</strong> Click <strong>+ Send Test SMS</strong>, select the bound connector (Sender ID auto-fills read-only from <code>Default Sender ID</code>), enter Recipient Mobile and Message Content, and submit. Filter by date range (current month by default), paginate, or click <strong>Payloads</strong> on any SMS row to inspect its separate <code>submit_sm</code> / <code>submit_sm_resp</code> / <code>deliver_sm</code> / <code>deliver_sm_resp</code> JSON cards.</li>
+          <li><strong>Inspect Logs &amp; Payloads (Connection Logs &amp; SMPP Payloads tabs):</strong> View redacted Jasmin logs (<code>default-*.log</code>, <code>messages.log</code>, <code>dlr-thrower.log</code>, <code>http-api.log</code>) or inspect all stored JSON PDUs in <code>smpp_pdu_logs</code> (<code>enquire_link</code> excluded) with <strong>Show Log</strong> and <strong>Copy</strong>.</li>
         </ol>
       </div>
 
@@ -944,28 +942,22 @@ Third-Party SMSC (Provider IP:Port)</pre>
       </div>
 
       <div class="card">
-        <h2>Docker &amp; CLI Quick Commands</h2>
-        <pre># Start all services (Jasmin, Redis, RabbitMQ, Web UI)
+        <h2>Docker &amp; Laravel Artisan CLI Commands</h2>
+        <pre># Start all services (MySQL, phpMyAdmin, Jasmin, Redis, RabbitMQ, Laravel UI)
 docker compose up -d
 
 # Check container health
 docker compose ps
 
-# Rebuild Web UI after code changes
-docker compose up -d --build
-
-# Run CLI inside the container
-docker compose exec smpp_ui python3 cli.py list-connectors
-docker compose exec smpp_ui python3 cli.py test-tcp --host 115.112.247.26 --port 2002
-docker compose exec smpp_ui python3 cli.py test-bind --cid iotiv_140
-docker compose exec smpp_ui python3 cli.py sms-history</pre>
+# Run Laravel Artisan CLI inside the container
+docker compose exec smpp_ui php artisan smpp:cli list
+docker compose exec smpp_ui php artisan smpp:cli test-tcp --host=115.112.247.26 --port=2002
+docker compose exec smpp_ui php artisan smpp:cli test-bind --cid=IOTIV_140
+docker compose exec smpp_ui php artisan smpp:cli send --cid=IOTIV_140 --sender=BUZTES --to=919876543210 --content="Test SMS"
+docker compose exec smpp_ui php artisan smpp:cli history</pre>
       </div>
     </section>
   </main>
-
-  <footer style="text-align: center;">
-    Jasmin SMPP Testing Console &mdash; Built by <strong style="color: var(--text);">Pralay Giri</strong>
-  </footer>
 
   <script>
     let lastLogs = { lines: [], categorized: {} };
