@@ -787,6 +787,13 @@
         <span class="theme-slider"></span>
       </label>
       <button id="refreshAllBtn" class="secondary" onclick="refreshAll(this)">Refresh All</button>
+      @auth
+        <form method="POST" action="{{ route('logout') }}" style="margin: 0; display: inline-flex; align-items: center; gap: 0.45rem;">
+          @csrf
+          <span style="font-size: 0.78rem; color: var(--muted);">{{ auth()->user()->email }}</span>
+          <button type="submit" class="danger" style="padding: 0.38rem 0.75rem;">Logout</button>
+        </form>
+      @endauth
     </div>
   </header>
 
@@ -1284,9 +1291,13 @@ docker compose exec smpp_ui php artisan smpp:cli history</pre>
 
     async function api(url, opts = {}) {
       const res = await fetch(url, {
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         ...opts,
       });
+      if (res.status === 401) {
+        window.location.href = '/login';
+        throw new Error('Session expired. Redirecting to login...');
+      }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || data.message || 'Request failed');
       return data;
